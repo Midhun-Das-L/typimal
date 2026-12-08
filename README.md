@@ -53,7 +53,13 @@ data/quotes.js      public-domain quotes for quote mode
 
 ## Deployment
 
-Pushing to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`. In the repository settings, under **Pages**, set the source to **GitHub Actions** once.
+Pushing to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`.
+
+First-time setup on a new fork:
+
+1. Go to **Settings → Pages** and set **Source** to **GitHub Actions**. There is no save button; the change applies right away.
+2. Start a deploy: open the **Actions** tab, choose **Deploy to GitHub Pages**, and click **Run workflow** (or push any commit). Runs from before step 1 fail and are not retried automatically.
+3. When the run shows a green check, the site is live at `https://<your-username>.github.io/typefast/`.
 
 ## Contributing
 
