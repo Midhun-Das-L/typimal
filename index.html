@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TypeFast · typing practice and speed tests</title>
+  <meta name="description" content="A calm, fast typing trainer. Timed tests, quotes, custom text, live stats, progress history and drills for the keys that slow you down.">
+  <meta name="theme-color" content="#f6f5f1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%233355e0'/><rect x='14.25' y='7' width='3.5' height='18' rx='1.75' fill='white'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    try { var t = JSON.parse(localStorage.getItem('tf-settings') || '{}').theme; if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body data-view="test">
+  <a class="skip" href="#wordsWrap">Skip to the test</a>
+
+  <header class="topbar fade-when-typing">
+    <a class="brand" href="#test" aria-label="TypeFast home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-word">typefast</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a class="nav-link" href="#test" data-view="test">Test</a>
+      <a class="nav-link" href="#progress" data-view="progress">Progress</a>
+      <a class="nav-link" href="#about" data-view="about">About</a>
+    </nav>
+    <div class="themes" role="group" aria-label="Theme">
+      <button class="swatch" data-theme="paper" title="Paper" aria-label="Paper theme"></button>
+      <button class="swatch" data-theme="dune" title="Dune" aria-label="Dune theme"></button>
+      <button class="swatch" data-theme="ink" title="Ink" aria-label="Ink theme"></button>
+      <button class="swatch" data-theme="lagoon" title="Lagoon" aria-label="Lagoon theme"></button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- ============ TEST ============ -->
+    <section class="view" id="view-test" aria-label="Typing test">
+      <div class="config fade-when-typing" id="config" role="toolbar" aria-label="Test settings">
+        <div class="group">
+          <button class="chip" data-toggle="punctuation"><span class="glyph">@</span>punctuation</button>
+          <button class="chip" data-toggle="numbers"><span class="glyph">#</span>numbers</button>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="group">
+          <button class="chip" data-mode="time">time</button>
+          <button class="chip" data-mode="words">words</button>
+          <button class="chip" data-mode="quote">quote</button>
+          <button class="chip" data-mode="custom">custom</button>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="group opts" data-for="time">
+          <button class="chip" data-time="15">15</button>
+          <button class="chip" data-time="30">30</button>
+          <button class="chip" data-time="60">60</button>
+          <button class="chip" data-time="120">120</button>
+        </div>
+        <div class="group opts" data-for="words">
+          <button class="chip" data-words="10">10</button>
+          <button class="chip" data-words="25">25</button>
+          <button class="chip" data-words="50">50</button>
+          <button class="chip" data-words="100">100</button>
+        </div>
+        <div class="group opts" data-for="quote">
+          <button class="chip" data-quote="short">short</button>
+          <button class="chip" data-quote="medium">medium</button>
+          <button class="chip" data-quote="long">long</button>
+          <button class="chip" data-quote="all">all</button>
+        </div>
+        <div class="group opts" data-for="custom">
+          <button class="chip" data-action="custom">edit text</button>
+        </div>
+        <span class="divider" aria-hidden="true"></span>
+        <div class="group">
+          <button class="chip icon" data-toggle="keyboard" title="Show on-screen keyboard" aria-label="On-screen keyboard">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="live" id="live">
+          <span class="counter" id="liveCounter">30</span>
+          <span class="live-stat"><span id="liveWpm">0</span> wpm</span>
+          <span class="live-stat"><span id="liveAcc">100</span>% acc</span>
+        </div>
+
+        <div class="words-wrap is-unfocused" id="wordsWrap" tabindex="-1">
+          <input id="input" class="ghost-input" type="text" aria-label="Type the words shown"
+                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
+          <div class="words" id="words" aria-hidden="true">
+            <div class="words-inner" id="wordsInner">
+              <div class="caret" id="caret"></div>
+              <div class="word-list" id="wordList"></div>
+            </div>
+          </div>
+          <div class="focus-hint" id="focusHint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 3l13 8-6 1.5L9 19z" fill="currentColor"/></svg>
+            Click here or start typing
+          </div>
+        </div>
+
+        <div class="stage-actions">
+          <button class="icon-btn" id="restartBtn" title="Restart (Tab, Enter)" aria-label="Restart test">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div class="keyboard live-kb" id="liveKeyboard" hidden></div>
+      </div>
+
+      <!-- ============ RESULTS ============ -->
+      <div class="results" id="results" hidden>
+        <div class="res-top">
+          <div class="res-big">
+            <div class="metric">
+              <span class="metric-label">wpm</span>
+              <span class="metric-value accent" id="rWpm">0</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">accuracy</span>
+              <span class="metric-value" id="rAcc">0%</span>
+            </div>
+            <div class="pb-badge" id="rPb" hidden>
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" fill="currentColor"/></svg>
+              <span id="rPbText">New personal best</span>
+            </div>
+          </div>
+          <div class="chart" id="rChart" role="img" aria-label="Speed over the course of the test"></div>
+        </div>
+
+        <dl class="res-grid">
+          <div><dt>test</dt><dd id="rType">time 30</dd></div>
+          <div><dt>raw</dt><dd id="rRaw">0</dd></div>
+          <div><dt>consistency</dt><dd id="rCons">0%</dd></div>
+          <div><dt title="correct / incorrect / extra / missed">characters</dt><dd id="rChars">0/0/0/0</dd></div>
+          <div><dt>time</dt><dd id="rTime">0s</dd></div>
+        </dl>
+
+        <p class="res-note" id="rNote" hidden></p>
+        <blockquote class="res-quote" id="rQuote" hidden></blockquote>
+
+        <div class="res-keys" id="rKeysWrap" hidden>
+          <span class="res-keys-label">keys you missed</span>
+          <div class="key-chips" id="rKeys"></div>
+        </div>
+
+        <div class="res-actions">
+          <button class="btn primary" id="nextBtn">
+            Next test
+            <span class="kbd-hint"><kbd>tab</kbd><kbd>enter</kbd></span>
+          </button>
+          <button class="btn" id="repeatBtn">Repeat this test</button>
+          <button class="btn" id="practiceBtn">Practice missed keys</button>
+        </div>
+      </div>
+
+      <p class="hints fade-when-typing">
+        <kbd>tab</kbd> + <kbd>enter</kbd> restart
+        <span class="dot" aria-hidden="true"></span>
+        <kbd>esc</kbd> new test
+        <span class="dot" aria-hidden="true"></span>
+        <kbd>ctrl</kbd> + <kbd>backspace</kbd> delete word
+      </p>
+    </section>
+
+    <!-- ============ PROGRESS ============ -->
+    <section class="view" id="view-progress" aria-labelledby="progressTitle" hidden>
+      <div class="page-head">
+        <h1 id="progressTitle">Progress</h1>
+        <p class="lede">Everything stays in this browser. Nothing is uploaded.</p>
+      </div>
+
+      <div class="empty" id="progressEmpty" hidden>
+        <p>No finished tests yet. Take one and your speed, accuracy and weak keys will show up here.</p>
+        <a class="btn primary" href="#test">Start a test</a>
+      </div>
+
+      <div id="progressBody">
+        <div class="cards" id="statCards"></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Speed over your last tests</h2>
+            <div class="legend"><span class="sw sw-accent"></span>wpm <span class="sw sw-sub"></span>5-test average</div>
+          </div>
+          <div class="chart tall" id="historyChart" role="img" aria-label="Words per minute across recent tests"></div>
+        </div>
+
+        <div class="split">
+          <div class="panel">
+            <div class="panel-head">
+              <h2>Where your errors land</h2>
+              <div class="legend heat-legend"><span>fewer</span><span class="heat-bar"></span><span>more</span></div>
+            </div>
+            <div class="keyboard heat-kb" id="heatKeyboard"></div>
+            <div class="weak-row">
+              <div class="key-chips" id="weakKeys"></div>
+              <button class="btn small" id="practiceWeakBtn">Practice weak keys</button>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>Personal bests</h2></div>
+            <table class="table" id="pbTable">
+              <thead><tr><th>test</th><th class="num">wpm</th><th class="num">acc</th><th class="num">date</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Recent tests</h2>
+            <button class="btn small ghost danger" id="clearBtn">Clear history</button>
+          </div>
+          <div class="table-scroll">
+            <table class="table" id="recentTable">
+              <thead><tr><th>when</th><th>test</th><th class="num">wpm</th><th class="num">raw</th><th class="num">acc</th><th class="num">consistency</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ABOUT ============ -->
+    <section class="view prose" id="view-about" aria-labelledby="aboutTitle" hidden>
+      <div class="page-head">
+        <h1 id="aboutTitle">How TypeFast works</h1>
+        <p class="lede">Type the words. Fix mistakes or move on. When the test ends you see how fast, how clean, and how steady you were.</p>
+      </div>
+
+      <div class="about-grid">
+        <div class="panel">
+          <h2>What the numbers mean</h2>
+          <dl class="defs">
+            <dt>wpm</dt><dd>Characters in correctly typed words, including the spaces after them, divided by five, per minute. Mistyped words don't count.</dd>
+            <dt>raw</dt><dd>Every character you typed, right or wrong, divided by five, per minute. The gap between raw and wpm is what mistakes cost you.</dd>
+            <dt>accuracy</dt><dd>The share of keystrokes that matched the expected character, counted as you type, so a fixed mistake still counts.</dd>
+            <dt>consistency</dt><dd>How even your speed was from second to second. 100% means a perfectly steady rhythm.</dd>
+          </dl>
+        </div>
+        <div class="panel">
+          <h2>Shortcuts</h2>
+          <ul class="shortcuts">
+            <li><span><kbd>tab</kbd> then <kbd>enter</kbd></span><span>restart, or go to the next test</span></li>
+            <li><span><kbd>esc</kbd></span><span>new test right away</span></li>
+            <li><span><kbd>backspace</kbd> on an empty word</span><span>go back to fix the previous word</span></li>
+            <li><span><kbd>ctrl</kbd> + <kbd>backspace</kbd></span><span>clear the current word</span></li>
+          </ul>
+          <h2>Getting faster</h2>
+          <p>Accuracy first. Speed follows a clean rhythm, not the other way round. Check the heatmap on the Progress page, then use <em>Practice weak keys</em> for a short drill built from words that use them.</p>
+        </div>
+        <div class="panel wide">
+          <h2>Open source</h2>
+          <p>TypeFast is plain HTML, CSS and JavaScript with no build step. Word lists live in <code>data/words.js</code> and quotes in <code>data/quotes.js</code>, so adding to them is a good first contribution. Ideas, bugs and pull requests are welcome on <a href="https://github.com/Midhun-Das-L/typefast">GitHub</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer fade-when-typing">
+    <span>typefast</span>
+    <span class="dot" aria-hidden="true"></span>
+    <a href="https://github.com/Midhun-Das-L/typefast">source</a>
+    <span class="dot" aria-hidden="true"></span>
+    <a href="https://github.com/Midhun-Das-L/typefast/blob/main/CONTRIBUTING.md">contribute</a>
+  </footer>
+
+  <dialog class="dialog" id="customDialog" aria-labelledby="customTitle">
+    <form method="dialog" id="customForm">
+      <h2 id="customTitle">Custom text</h2>
+      <p class="muted">Paste anything: an article paragraph, code comments, a speech you're learning. Line breaks become spaces.</p>
+      <textarea id="customText" rows="7" spellcheck="false"></textarea>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn primary" value="ok" id="customOk">Use this text</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data/words.js"></script>
+  <script src="data/quotes.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
