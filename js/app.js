@@ -1,95 +1,282 @@
 /*
- * TypeFast — app logic. No dependencies, no build step.
- *
- * Sections:
- *   1. helpers & settings      5. finishing & results
- *   2. building tests          6. charts
- *   3. rendering & caret       7. progress page & keyboard heatmap
- *   4. input handling          8. wiring (views, config, shortcuts)
+ * TypeFast — app wiring.
+ *   1. settings          5. results
+ *   2. header & live     6. progress page
+ *   3. learn mode        7. settings drawer & command palette
+ *   4. test mode         8. routing, shortcuts, boot
  */
 (() => {
   'use strict';
-
-  /* ===================== 1. helpers & settings ===================== */
-  const $ = (s, r = document) => r.querySelector(s);
-  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const TF = window.TF;
+  const { $, $$, esc, clamp, mean, store } = TF;
+  const P = TF.profile;
   const WORDS = window.TF_WORDS || ['type', 'fast'];
   const QUOTES = window.TF_QUOTES || [];
+  const CODE = window.TF_CODE || {};
 
-  const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
-    del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
-  };
-
+  /* ===================== 1. settings ===================== */
   const DEFAULTS = {
-    theme: 'paper', mode: 'time', time: 30, words: 25, quote: 'medium',
-    punctuation: false, numbers: false, keyboard: false,
+    theme: 'paper', fontSize: 'm', focusMode: true,
+    mode: 'time', time: 30, words: 25, quote: 'medium', codeLang: 'javascript',
+    punctuation: false, numbers: false, keyboard: false, fingers: true, layout: 'qwerty',
+    caret: 'line', smoothCaret: true, paceOn: false, pace: 'pb', paceWpm: 60,
+    strict: false, blind: false, sound: false, soundStyle: 'soft', volume: 0.5,
+    target: 35, introSeen: false,
     custom: 'The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.'
   };
   const settings = Object.assign({}, DEFAULTS, store.get('tf-settings', {}));
-  const saveSettings = () => store.set('tf-settings', settings);
+  const save = () => store.set('tf-settings', settings);
+  const THEMES = [['paper', 'Paper'], ['dune', 'Dune'], ['sakura', 'Sakura'], ['ink', 'Ink'], ['lagoon', 'Lagoon'], ['aurora', 'Aurora']];
 
-  const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-  const esc = s => String(s).replace(/[&<>"']/g, c => ESC[c]);
-  const pick = a => a[Math.floor(Math.random() * a.length)];
-  const round = n => Math.round(n);
-  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-  const mean = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0;
-
-  function fmtDuration(sec) {
-    sec = Math.round(sec);
-    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    if (h) return `${h}h ${m}m`;
-    if (m) return `${m}m ${s}s`;
-    return `${s}s`;
+  function applySettings() {
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme;
+    root.dataset.size = settings.fontSize;
+    const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+    if (bg) $('meta[name="theme-color"]').setAttribute('content', bg);
+    document.body.classList.toggle('focus-mode', !!settings.focusMode);
+    $('#testKb').hidden = !settings.keyboard;
+    ['#learnKb', '#testKb', '#heatKeyboard'].forEach(sel => { const b = $(sel); if (b._layout && b._layout !== settings.layout) b._layout = null; });
+    renderKeyboards();
+    if (learnEng) learnEng.refresh();
+    if (testEng) testEng.refresh();
+    syncConfig();
+    TF.redrawCharts();
   }
-  function fmtDate(ts, withTime) {
-    const d = new Date(ts);
-    const opts = withTime ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' } : { month: 'short', day: 'numeric' };
-    return d.toLocaleString(undefined, opts);
-  }
-
-  let toastTimer;
-  function toast(msg) {
-    const t = $('#toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  function setSetting(k, v, { quiet } = {}) {
+    settings[k] = v;
+    save();
+    applySettings();
+    if (!quiet) renderSettings();
   }
 
-  const el = {
-    input: $('#input'), wrap: $('#wordsWrap'), box: $('#words'), inner: $('#wordsInner'),
-    list: $('#wordList'), caret: $('#caret'), live: $('#live'), counter: $('#liveCounter'),
-    liveWpm: $('#liveWpm'), liveAcc: $('#liveAcc'), stage: $('#stage'), results: $('#results'),
-    kb: $('#liveKeyboard'), restart: $('#restartBtn'), next: $('#nextBtn')
-  };
+  /* ===================== 2. header & live bars ===================== */
+  function updateHeader() {
+    const m = P.meta();
+    const sec = P.todaySeconds(m);
+    const goal = m.goal || 10;
+    const pct = clamp(sec / (goal * 60) * 100, 0, 100);
+    $('#goalRing').setAttribute('stroke-dasharray', `${pct} 100`);
+    $('#goalChip').classList.toggle('done', pct >= 100);
+    $('#goalText').textContent = `${Math.floor(sec / 60)}/${goal}m`;
+    const st = P.streak(m);
+    $('#streakText').textContent = st;
+    $('#streakWrap').classList.toggle('lit', st > 0);
+    const lv = P.level(m.xp);
+    $('#levelText').textContent = lv.level;
+    $('#levelBar').style.width = (lv.pct * 100).toFixed(1) + '%';
+    $('#levelChip').title = `Level ${lv.level}: ${lv.into}/${lv.need} XP to level ${lv.level + 1}`;
+  }
 
-  /* ===================== 2. building tests ===================== */
-  const quoteLen = q => q.text.length <= 100 ? 'short' : q.text.length <= 250 ? 'medium' : 'long';
+  function renderLive(bar, live, kbSel, fingerSel) {
+    const counter = live.timed ? (live.started ? live.remaining : live.timed) : `${live.done}/${live.total}`;
+    bar.classList.toggle('is-running', live.started);
+    bar.innerHTML = `<span class="counter">${counter}</span>
+      <span class="live-stat"><span>${live.wpm}</span> wpm</span>
+      <span class="live-stat"><span>${live.acc}</span>% acc</span>`;
+    const kb = $(kbSel);
+    const finger = kb && !kb.hidden ? TF.lightKey(kb, live.next) : '';
+    const fh = $(fingerSel);
+    if (fh) {
+      fh.innerHTML = finger && live.next != null
+        ? `next <kbd>${live.next === ' ' ? 'space' : live.next === '\n' ? 'enter' : esc(live.next)}</kbd> with your <b>${finger}</b>${TF.needsShift(live.next) ? ' + shift' : ''}`
+        : '';
+    }
+  }
+
+  function renderKeyboards() {
+    const lk = $('#learnKb');
+    if (lk._layout !== settings.layout) TF.renderKeyboard(lk, settings.layout, { fingers: settings.fingers });
+    lk.classList.toggle('show-fingers', !!settings.fingers);
+    const tk = $('#testKb');
+    if (!tk.hidden && tk._layout !== settings.layout) TF.renderKeyboard(tk, settings.layout, { fingers: settings.fingers });
+    tk.classList.toggle('show-fingers', !!settings.fingers);
+    markLockedKeys();
+  }
+
+  /* ===================== 3. learn mode ===================== */
+  let learnEng = null;
+  const learnState = { focus: null, selected: null, last: null, prev: null };
+  const targetMs = () => TF.wpmToMs(settings.target);
+  const learnLetters = () => TF.LEARN_ORDER.slice(0, clamp(P.learn().count, 6, 26));
+
+  function focusLetter(letters, keys) {
+    let best = letters[letters.length - 1], bc = Infinity;
+    for (const l of letters) {
+      const c = P.confidence(l, targetMs(), keys);
+      if (c < bc - 1e-9) { bc = c; best = l; }
+    }
+    return best;
+  }
+
+  function newLesson() {
+    TF.rng = Math.random;
+    const letters = learnLetters();
+    const focus = focusLetter(letters, P.keys());
+    learnState.focus = focus;
+    learnEng.load({ words: TF.lessonWords(letters, focus, 14), label: 'learn', kind: 'learn', focus });
+    renderLearnPanel();
+    learnEng.focus();
+  }
+
+  function markLockedKeys() {
+    const kb = $('#learnKb');
+    if (!kb._keys) return;
+    const unlocked = new Set(learnLetters());
+    Object.entries(kb._keys).forEach(([k, node]) => {
+      node.classList.toggle('locked', k !== ' ' && !unlocked.has(k));
+      node.classList.toggle('focus', k === learnState.focus);
+    });
+  }
+
+  function onLessonFinish(r) {
+    r.focus = learnState.focus;
+    if (!r.valid) { newLesson(); return; }
+    const out = P.record(r);
+    const keys = P.keys();
+    const l = P.learn();
+    const letters = TF.LEARN_ORDER.slice(0, l.count);
+    const confs = letters.map(k => P.confidence(k, targetMs(), keys));
+    const minConf = Math.min(...confs);
+    l.log[l.log.length - 1].minConf = Math.round(minConf * 1000) / 1000;
+    let unlockedLetter = null;
+    if (minConf >= 1 && l.count < 26) {
+      unlockedLetter = TF.LEARN_ORDER[l.count];
+      l.count++;
+    }
+    P.saveLearn(l);
+    learnState.prev = learnState.last;
+    learnState.last = r;
+    afterSession(out);
+    if (unlockedLetter) {
+      TF.toast(`New key unlocked: <kbd>${esc(unlockedLetter)}</kbd>`, { html: true, icon: '🔓', ms: 3500 });
+      TF.confetti();
+      if (l.count >= 13) announceBadges(P.checkAchievements(r));
+    }
+    newLesson();
+  }
+
+  function deltaHTML(cur, prev, unit = '') {
+    if (prev == null) return '';
+    const d = Math.round((cur - prev) * 10) / 10;
+    if (!d) return '<span class="flat">±0</span>';
+    return `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d}${unit}</span>`;
+  }
+
+  function renderLearnPanel() {
+    const l = P.learn();
+    const keys = P.keys();
+    const tms = targetMs();
+    const unlocked = learnLetters();
+    const focus = learnState.focus;
+
+    // key strip
+    $('#keyStrip').innerHTML = TF.LEARN_ORDER.map((k, i) => {
+      const inc = i < unlocked.length;
+      const c = inc ? clamp(P.confidence(k, tms, keys), 0, 1) : 0;
+      const a = keys[k];
+      const cls = !inc ? 'locked' : c >= 1 ? 'mastered' : '';
+      const tip = !inc ? `${k}: locked` : a && a.ms ? `${k}: ${Math.round(TF.msToWpm(a.ms))} wpm, ${a.n} timed keystrokes` : `${k}: no data yet`;
+      return `<button class="kt ${cls}${k === focus ? ' focus' : ''}${k === learnState.selected ? ' sel' : ''}" role="listitem" data-k="${k}" style="--p:${Math.round(c * 100)}" title="${esc(tip)}"${inc ? '' : ' tabindex="-1"'}>${k}</button>`;
+    }).join('');
+
+    // metrics
+    const last = learnState.last || (l.log.length ? l.log[l.log.length - 1] : null);
+    const prev = learnState.last ? learnState.prev || (l.log.length > 1 ? l.log[l.log.length - 2] : null) : (l.log.length > 1 ? l.log[l.log.length - 2] : null);
+    $('#lSpeed').textContent = last ? last.wpm : '–';
+    $('#lAcc').textContent = last ? Math.round(last.acc) : '–';
+    $('#lSpeedD').innerHTML = last && prev ? deltaHTML(last.wpm, prev.wpm) : '';
+    $('#lAccD').innerHTML = last && prev ? deltaHTML(Math.round(last.acc), Math.round(prev.acc), '%') : '';
+    $('#lLessons').textContent = l.lessons;
+    $('#lLetters').textContent = `${unlocked.length} of 26 letters`;
+
+    // focus / selected key card
+    const k = learnState.selected || focus;
+    const a = keys[k];
+    const w = a && a.ms ? Math.round(TF.msToWpm(a.ms)) : 0;
+    $('#fcLetter').textContent = k;
+    $('#fcTitle').textContent = k === focus ? 'Focus key' : 'Key details';
+    $('#fcFinger').textContent = TF.fingerOf(k, settings.layout) ? TF.FINGERS[TF.fingerOf(k, settings.layout)] : '';
+    const scaleMax = Math.max(settings.target * 1.5, w);
+    $('#fcBar').style.width = (w / scaleMax * 100).toFixed(1) + '%';
+    $('#fcBar').classList.toggle('hit', w >= settings.target);
+    $('#fcTarget').style.left = (settings.target / scaleMax * 100).toFixed(1) + '%';
+    const acc = a && a.hit + a.miss ? (a.hit / (a.hit + a.miss) * 100).toFixed(1) : null;
+    $('#fcMeta').innerHTML = a && a.ms
+      ? `<b>${w}</b> / ${settings.target} wpm${acc ? ` · ${acc}% accurate` : ''}${a.best ? ` · best ${a.best}` : ''}`
+      : 'No timing data yet. Type a lesson.';
+
+    // forecast
+    const ff = $('#forecastText');
+    if (unlocked.length >= 26) {
+      ff.textContent = 'All 26 letters unlocked. Raise your target speed in settings to keep growing.';
+    } else {
+      const next = TF.LEARN_ORDER[unlocked.length];
+      const series = l.log.filter(e => e.count === unlocked.length && e.minConf != null).slice(-12).map(e => e.minConf);
+      let text = `Get every key to ${settings.target} wpm to unlock <kbd>${next}</kbd>.`;
+      if (series.length >= 3) {
+        const n = series.length, xs = series.map((_, i) => i);
+        const mx = mean(xs), my = mean(series);
+        const slope = xs.reduce((s, x, i) => s + (x - mx) * (series[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+        const lastC = series[n - 1];
+        if (slope > 0.003 && lastC < 1) {
+          const lessons = Math.ceil((1 - lastC) / slope);
+          text = `About <b>${lessons}</b> more lesson${lessons === 1 ? '' : 's'} to unlock <kbd>${next}</kbd> at your current rate.`;
+        } else if (lastC < 1) {
+          text = `Your slowest key is holding <kbd>${next}</kbd> back. Steady, even keystrokes help more than bursts.`;
+        }
+      }
+      ff.innerHTML = text;
+    }
+
+    // chart
+    const log = l.log.slice(-40);
+    TF.lineChart($('#learnChart'), {
+      xs: log.map((_, i) => i + 1), height: 180, target: settings.target,
+      lines: [{ values: log.map(e => e.wpm), area: true }],
+      xFmt: x => `#${x}`,
+      tip: i => `lesson ${l.lessons - log.length + i + 1}<br>${log[i].wpm} wpm · ${Math.round(log[i].acc)}%${log[i].focus ? `<br>focus ${esc(log[i].focus)}` : ''}`
+    });
+    markLockedKeys();
+  }
+
+  $('#keyStrip').addEventListener('click', e => {
+    const b = e.target.closest('.kt');
+    if (!b || b.classList.contains('locked')) return;
+    learnState.selected = learnState.selected === b.dataset.k ? null : b.dataset.k;
+    renderLearnPanel();
+    learnEng.focus();
+  });
+  $('#introGo').addEventListener('click', () => { settings.introSeen = true; save(); $('#learnIntro').hidden = true; learnEng.focus(); });
+
+  /* ===================== 4. test mode ===================== */
+  let testEng = null;
   let gen = { capNext: true };
-  let lastQuote = null;
+  let challenge = null;   // { s, m, n, ..., w } while racing a friend
+  let lastResult = null;
+  let stopReplay = null;
+
+  const quoteLen = q => q.text.length <= 100 ? 'short' : q.text.length <= 250 ? 'medium' : 'long';
 
   function genWords(n, pool = WORDS, punct = settings.punctuation, nums = settings.numbers, endSentence = true) {
-    const out = [];
+    const r = TF.rng, out = [];
     for (let i = 0; i < n; i++) {
-      let w = pick(pool);
-      if (out.length && out[out.length - 1].toLowerCase().includes(w)) w = pick(pool);
-      if (nums && Math.random() < 0.1) {
-        w = String(Math.floor(Math.random() * (Math.random() < 0.5 ? 100 : 10000)));
+      let w = TF.pick(pool, r);
+      if (out.length && out[out.length - 1].toLowerCase().includes(w)) w = TF.pick(pool, r);
+      if (nums && r() < 0.1) {
+        w = String(Math.floor(r() * (r() < 0.5 ? 100 : 10000)));
       } else if (punct) {
         if (gen.capNext) w = w[0].toUpperCase() + w.slice(1);
         gen.capNext = false;
-        const r = Math.random();
-        if (r < 0.09) w += ',';
-        else if (r < 0.15) { w += '.'; gen.capNext = true; }
-        else if (r < 0.17) { w += '?'; gen.capNext = true; }
-        else if (r < 0.18) { w += '!'; gen.capNext = true; }
-        else if (r < 0.20) w = `"${w}"`;
-        else if (r < 0.21) w += ';';
-        else if (r < 0.22) w += ':';
-        else if (r < 0.23) w = `(${w})`;
+        const x = r();
+        if (x < 0.09) w += ',';
+        else if (x < 0.15) { w += '.'; gen.capNext = true; }
+        else if (x < 0.17) { w += '?'; gen.capNext = true; }
+        else if (x < 0.18) { w += '!'; gen.capNext = true; }
+        else if (x < 0.20) w = `"${w}"`;
+        else if (x < 0.21) w += ';';
+        else if (x < 0.22) w += ':';
+        else if (x < 0.23) w = `(${w})`;
       }
       out.push(w);
     }
@@ -100,350 +287,206 @@
     return out;
   }
 
-  function flagsLabel() {
-    const f = [];
-    if (settings.punctuation) f.push('punctuation');
-    if (settings.numbers) f.push('numbers');
-    return f.length ? ' + ' + f.join(' + ') : '';
-  }
+  const flagLabel = (p, n) => (p ? ' + punctuation' : '') + (n ? ' + numbers' : '');
 
-  function buildSpec() {
+  /** Build a test from settings (or a challenge description). Everything random uses the seed. */
+  function buildSpec(c) {
+    c = c || {
+      m: settings.mode, n: settings.mode === 'words' ? settings.words : settings.time,
+      q: settings.quote, l: settings.codeLang, p: settings.punctuation, nu: settings.numbers, s: TF.newSeed()
+    };
+    TF.useSeed(c.s);
     gen = { capNext: true };
-    switch (settings.mode) {
+    const base = { seed: c.s, challengeDesc: c };
+    switch (c.m) {
       case 'words':
-        return { words: genWords(settings.words), label: `words ${settings.words}${flagsLabel()}` };
+        return { ...base, words: genWords(c.n, WORDS, c.p, c.nu), label: `words ${c.n}${flagLabel(c.p, c.nu)}`, kind: 'test' };
       case 'quote': {
-        let pool = settings.quote === 'all' ? QUOTES : QUOTES.filter(q => quoteLen(q) === settings.quote);
-        if (!pool.length) pool = QUOTES;
-        let q = pick(pool);
-        if (pool.length > 1 && q === lastQuote) q = pick(pool.filter(x => x !== lastQuote));
-        lastQuote = q;
-        return { words: q.text.split(/\s+/), quote: q, label: `quote ${quoteLen(q)}` };
+        let qi = c.qi;
+        if (qi == null) {
+          const pool = QUOTES.map((q, i) => [q, i]).filter(([q]) => c.q === 'all' || quoteLen(q) === c.q);
+          qi = (pool.length ? TF.pick(pool) : [null, 0])[1];
+          c.qi = qi;
+        }
+        const q = QUOTES[qi] || QUOTES[0];
+        return { ...base, words: q.text.split(/\s+/), quote: q, label: `quote ${quoteLen(q)}`, kind: 'test' };
+      }
+      case 'code': {
+        const list = CODE[c.l] || CODE.javascript || [];
+        let ci = c.ci;
+        if (ci == null) { ci = Math.floor(TF.rng() * list.length); c.ci = ci; }
+        const t = TF.codeTokens(list[ci] || 'const ok = true;');
+        return { ...base, words: t.words, indent: t.indent, label: `code ${c.l}`, kind: 'code' };
       }
       case 'custom': {
         const words = String(settings.custom || '').trim().split(/\s+/).filter(Boolean);
-        return { words: words.length ? words : genWords(25), label: 'custom' };
+        return { ...base, words: words.length ? words : genWords(25), label: 'custom', kind: 'test', noShare: true };
       }
       default:
-        return { words: genWords(120, WORDS, settings.punctuation, settings.numbers, false), timed: settings.time, label: `time ${settings.time}${flagsLabel()}` };
+        return { ...base, words: genWords(120, WORDS, c.p, c.nu, false), timed: c.n, label: `time ${c.n}${flagLabel(c.p, c.nu)}`, kind: 'test' };
     }
   }
 
-  function practiceSpec(keys) {
-    const letters = keys.filter(k => /^[a-z]$/.test(k)).slice(0, 5);
-    if (!letters.length) { toast('No weak keys yet. Nice.'); return null; }
-    // weight words by how many weak letters they contain
-    const scored = WORDS.map(w => [w, letters.reduce((s, l) => s + (w.split(l).length - 1), 0)]).filter(x => x[1] > 0);
-    const pool = [];
-    scored.forEach(([w, s]) => { for (let i = 0; i < Math.min(s, 3); i++) pool.push(w); });
-    gen = { capNext: true };
-    return {
-      words: genWords(40, pool.length >= 10 ? pool : WORDS, false, false),
-      label: `practice ${letters.join(' ')}`,
-      practice: true
-    };
+  function paceFor(label) {
+    if (challenge) return challenge.w;
+    if (!settings.paceOn) return 0;
+    if (settings.pace === 'custom') return settings.paceWpm;
+    if (settings.pace === 'avg') {
+      const h = P.history().filter(x => x.label === label).slice(-10);
+      return h.length ? Math.round(mean(h.map(x => x.wpm))) : 0;
+    }
+    const pb = P.pbs()[label];
+    return pb ? pb.wpm : 0;
   }
-
-  /* ===================== 3. test state, rendering & caret ===================== */
-  let T = null;          // the running test
-  let timer = null;
-  let lineH = 0;
 
   function newTest(spec) {
-    clearInterval(timer);
-    timer = null;
-    spec = spec || buildSpec();
-    T = {
-      spec: { ...spec, words: [...spec.words] },
-      words: [...spec.words],
-      timed: spec.timed || 0,
-      label: spec.label,
-      typed: [''], idx: 0,
-      started: false, done: false, t0: 0,
-      keys: 0, okKeys: 0, secKeys: 0, secErr: 0,
-      samples: [], keyStats: {}
-    };
+    if (stopReplay) { stopReplay(); stopReplay = null; }
+    spec = spec || buildSpec(challenge || null);
+    spec.paceWpm = paceFor(spec.label);
+    $('#results').hidden = true;
+    $('#testStage').hidden = false;
+    $('#replayBox').hidden = true;
     document.body.classList.remove('typing');
-    el.results.hidden = true;
-    el.stage.hidden = false;
-    el.input.value = '';
-    renderAll();
-    updateLive();
-    focusInput();
+    testEng.load(spec);
+    testEng.focus();
+    renderChallengeBanner();
   }
 
-  function lettersHTML(word, typed) {
-    let h = '';
-    const n = Math.max(word.length, typed.length);
-    for (let j = 0; j < n; j++) {
-      if (j < word.length) {
-        const c = j < typed.length ? (typed[j] === word[j] ? ' ok' : ' bad') : '';
-        h += `<span class="l${c}">${esc(word[j])}</span>`;
-      } else {
-        h += `<span class="l bad extra">${esc(typed[j])}</span>`;
+  function renderChallengeBanner() {
+    const b = $('#challengeBanner');
+    b.hidden = !challenge;
+    if (challenge) $('#challengeText').innerHTML = `Challenge from ${esc(challenge.by || 'a friend')}: beat <b>${challenge.w} wpm</b> at ${challenge.a}% accuracy. The ghost caret shows their pace.`;
+    $('#config').classList.toggle('disabled', !!challenge);
+  }
+
+  function drillSpec(kind, items) {
+    TF.rng = Math.random;
+    gen = { capNext: true };
+    let pool = [];
+    if (kind === 'keys') {
+      const letters = items.filter(k => /^[a-z]$/.test(k)).slice(0, 5);
+      if (!letters.length) { TF.toast('No weak keys to drill yet.'); return null; }
+      WORDS.forEach(w => { const s = letters.reduce((n, l) => n + (w.split(l).length - 1), 0); for (let i = 0; i < Math.min(s, 3); i++) pool.push(w); });
+      return { words: genWords(36, pool.length >= 10 ? pool : WORDS, false, false), label: `drill ${letters.join(' ')}`, kind: 'test', practice: true };
+    }
+    const pairs = items.slice(0, 5);
+    pool = WORDS.filter(w => pairs.some(p => w.includes(p)));
+    const all = new Set(TF.LEARN_ORDER);
+    while (pool.length < 16) {
+      const p = TF.pick(pairs);
+      let w = '';
+      for (let t = 0; t < 40 && !w.includes(p); t++) w = TF.pseudoWord(all, Math.random, 3, 7);
+      pool.push(w.includes(p) ? w : p + TF.pseudoWord(all, Math.random, 2, 4));
+    }
+    return { words: genWords(36, pool, false, false), label: `drill ${pairs.join(' ')}`, kind: 'test', practice: true };
+  }
+
+  function startDrill(kind, items) {
+    const spec = drillSpec(kind, items);
+    if (!spec) return;
+    challenge = null;
+    go('test');
+    newTest(spec);
+  }
+
+  function runAction(a) {
+    if (!a) return;
+    if (a.type === 'keys') startDrill('keys', a.keys);
+    else if (a.type === 'bigrams') startDrill('bigrams', a.bigrams);
+    else if (a.type === 'setting') { setSetting(a.key, a.value); TF.toast('Setting updated'); }
+    else if (a.type === 'pace') { settings.pace = 'custom'; settings.paceWpm = a.wpm; settings.paceOn = true; save(); applySettings(); go('test'); newTest(); TF.toast(`Racing a ${a.wpm} wpm pace caret`); }
+  }
+
+  /* config bar */
+  function syncConfig() {
+    $$('#config [data-toggle]').forEach(b => b.setAttribute('aria-pressed', !!settings[b.dataset.toggle]));
+    $$('#config [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === settings.mode));
+    $$('#config [data-time]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.time === settings.time));
+    $$('#config [data-words]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.words === settings.words));
+    $$('#config [data-quote]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quote === settings.quote));
+    $$('#config [data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === settings.codeLang));
+    $$('#config .opts').forEach(g => { g.hidden = g.dataset.for !== settings.mode; });
+    const noFlags = ['quote', 'code', 'custom'].includes(settings.mode);
+    $$('#config .flags .chip').forEach(b => { b.disabled = noFlags; });
+  }
+
+  $('#config').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b || challenge) return;
+    const d = b.dataset;
+    if (d.action === 'custom') { openCustom(); return; }
+    if (d.toggle) settings[d.toggle] = !settings[d.toggle];
+    else if (d.mode) { settings.mode = d.mode; if (d.mode === 'custom' && !settings.custom) { openCustom(); return; } }
+    else if (d.time) settings.time = +d.time;
+    else if (d.words) settings.words = +d.words;
+    else if (d.quote) settings.quote = d.quote;
+    else if (d.lang) settings.codeLang = d.lang;
+    save();
+    applySettings();
+    if (d.toggle === 'keyboard') { testEng.refresh(); testEng.focus(); return; }
+    if (d.toggle === 'paceOn') TF.toast(settings.paceOn ? `Pace caret on (${settings.pace === 'custom' ? settings.paceWpm + ' wpm' : settings.pace === 'avg' ? 'your average' : 'your best'})` : 'Pace caret off');
+    newTest();
+  });
+
+  function openCustom() {
+    $('#customText').value = settings.custom || '';
+    $('#customDialog').showModal();
+    setTimeout(() => $('#customText').focus(), 30);
+  }
+  $('#customForm').addEventListener('submit', e => {
+    if (!e.submitter || e.submitter.value !== 'ok') return;
+    const clean = $('#customText').value.replace(/\s+/g, ' ').trim();
+    if (!clean) { TF.toast('Add some text first.'); return; }
+    settings.custom = clean.slice(0, 5000);
+    settings.mode = 'custom';
+    save(); applySettings(); go('test'); newTest();
+  });
+  $('#customDialog').addEventListener('close', () => activeEngine() && activeEngine().focus());
+
+  /* ===================== 5. results ===================== */
+  function afterSession(out, { badges = true } = {}) {
+    updateHeader();
+    if (out.xp.after.level > out.xp.before.level) {
+      TF.toast(`Level up! You're now level ${out.xp.after.level}`, { icon: '⬆️', ms: 3500 });
+      TF.confetti();
+    }
+    if (badges) announceBadges(out.unlocked);
+  }
+  function announceBadges(list) {
+    if (!list.length) return;
+    const text = list.length === 1 ? `Achievement: <b>${esc(list[0].name)}</b>` : `${list.length} achievements: <b>${list.map(a => esc(a.name)).join(', ')}</b>`;
+    TF.toast(text, { html: true, icon: '🏅', ms: 3800 });
+  }
+
+  function onTestFinish(r) {
+    lastResult = r;
+    r.practice = !!r.spec.practice;
+    r.challenge = !!challenge;
+    if (challenge) r.challengeWon = r.valid && r.wpm > challenge.w;
+    const out = r.valid ? P.record(r) : { pb: null, xp: null, unlocked: [] };
+    if (r.valid) afterSession(out, { badges: false });
+    showResults(r, out);
+  }
+
+  function runInsight(r) {
+    const avgs = Object.entries(r.timings).filter(([, a]) => a.length >= 3).map(([k, a]) => [k, mean(a)]);
+    if (avgs.length >= 4) {
+      const overall = mean(avgs.map(x => x[1]));
+      const slow = avgs.reduce((a, b) => b[1] > a[1] ? b : a);
+      if (slow[1] > overall * 1.35) {
+        return { text: `Your slowest key this round was <kbd>${esc(slow[0])}</kbd> at ${Math.round(slow[1])} ms, ${Math.round((slow[1] / overall - 1) * 100)}% slower than your average key.`, action: { label: `Drill ${slow[0]}`, type: 'keys', keys: [slow[0]] } };
       }
     }
-    return h;
-  }
-
-  function renderAll() {
-    el.list.innerHTML = T.words.map(w => `<div class="word">${lettersHTML(w, '')}</div>`).join('');
-    el.inner.style.transform = 'translateY(0)';
-    measure();
-    updateCaret(true);
-  }
-
-  function renderWord(i) {
-    const node = el.list.children[i];
-    if (!node) return;
-    const typed = T.typed[i] || '';
-    node.innerHTML = lettersHTML(T.words[i], typed);
-    node.classList.toggle('miss', i < T.idx && typed !== T.words[i]);
-  }
-
-  function appendWords(n) {
-    const more = genWords(n, WORDS, settings.punctuation, settings.numbers, false);
-    T.words.push(...more);
-    el.list.insertAdjacentHTML('beforeend', more.map(w => `<div class="word">${lettersHTML(w, '')}</div>`).join(''));
-  }
-
-  function measure() {
-    const first = el.list.children[0];
-    if (!first) return;
-    const cs = getComputedStyle(first);
-    lineH = first.offsetHeight + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom);
-    el.box.style.height = (lineH * 3) + 'px';
-  }
-
-  function updateCaret(instant) {
-    const node = el.list.children[T.idx];
-    if (!node) return;
-    const L = (T.typed[T.idx] || '').length;
-    const spans = node.children;
-    let x, y, h;
-    if (L < spans.length) {
-      const s = spans[L]; x = s.offsetLeft; y = s.offsetTop; h = s.offsetHeight;
-    } else {
-      const s = spans[spans.length - 1]; x = s.offsetLeft + s.offsetWidth; y = s.offsetTop; h = s.offsetHeight;
-    }
-    // keep the current line as the second visible line
-    const top0 = el.list.children[0].offsetTop;
-    const line = lineH ? Math.round((node.offsetTop - top0) / lineH) : 0;
-    el.inner.style.transform = `translateY(${-Math.max(0, line - 1) * lineH}px)`;
-
-    const ch = h * 0.82;
-    el.caret.style.height = ch + 'px';
-    if (instant) el.caret.classList.add('no-anim');
-    el.caret.style.transform = `translate(${x - 1}px, ${y + (h - ch) / 2}px)`;
-    if (instant) { void el.caret.offsetWidth; el.caret.classList.remove('no-anim'); }
-    el.caret.classList.toggle('idle', !T.started);
-
-    highlightNextKey();
-  }
-
-  /* ===================== 4. input handling ===================== */
-  function focusInput() {
-    if (!el.stage.hidden) el.input.focus({ preventScroll: true });
-  }
-
-  function recordKey(expected, ok) {
-    T.keys++; T.secKeys++;
-    if (ok) T.okKeys++; else T.secErr++;
-    if (expected != null) {
-      const k = baseKey(expected);
-      const s = T.keyStats[k] || (T.keyStats[k] = { hit: 0, miss: 0 });
-      ok ? s.hit++ : s.miss++;
-    }
-  }
-
-  function start() {
-    T.started = true;
-    T.t0 = performance.now();
-    document.body.classList.add('typing');
-    el.live.classList.add('is-running');
-    timer = setInterval(tick, 1000);
-  }
-
-  function tick() {
-    if (!T || T.done) return;
-    const sec = T.samples.length + 1;
-    T.samples.push({ t: sec, wpm: round(correctChars() / 5 / (sec / 60)), raw: T.secKeys * 12, err: T.secErr });
-    T.secKeys = 0; T.secErr = 0;
-    if (T.timed && sec >= T.timed) { finish(); return; }
-    updateLive();
-  }
-
-  function onInput() {
-    if (!T || T.done) { el.input.value = ''; return; }
-    let v = el.input.value;
-    const word = T.words[T.idx];
-    const prev = T.typed[T.idx] || '';
-
-    const sp = v.indexOf(' ');
-    if (sp !== -1) {
-      const w = v.slice(0, sp);
-      if (!w.length) { el.input.value = ''; return; }        // stray leading space
-      if (!T.started) start();
-      if (w.length > prev.length) for (let j = prev.length; j < w.length; j++) recordKey(word[j], w[j] === word[j]);
-      recordKey(' ', w === word);
-      T.typed[T.idx] = w;
-      el.input.value = '';
-      commitWord();
-      return;
-    }
-
-    if (v.length > word.length + 12) { v = v.slice(0, word.length + 12); el.input.value = v; }
-    if (!T.started && v.length) start();
-    if (v.length > prev.length) {
-      for (let j = prev.length; j < v.length; j++) recordKey(j < word.length ? word[j] : null, v[j] === word[j]);
-    }
-    T.typed[T.idx] = v;
-    renderWord(T.idx);
-    updateCaret();
-
-    if (!T.timed && T.idx === T.words.length - 1 && v === word) { finish(); return; }
-    updateLive();
-  }
-
-  function commitWord() {
-    const i = T.idx;
-    T.idx++;
-    T.typed[T.idx] = '';
-    renderWord(i);
-    if (!T.timed && T.idx >= T.words.length) { finish(); return; }
-    if (T.timed && T.words.length - T.idx < 40) appendWords(60);
-    updateCaret();
-    updateLive();
-  }
-
-  function onKeydown(e) {
-    if (!T || T.done) return;
-    if (e.key === 'Backspace' && el.input.value === '' && T.idx > 0) {
-      const p = T.idx - 1;
-      if (T.typed[p] !== T.words[p]) {
-        e.preventDefault();
-        T.typed.pop();
-        T.idx = p;
-        if (e.ctrlKey || e.altKey || e.metaKey) T.typed[p] = '';
-        el.input.value = T.typed[p];
-        renderWord(p + 1);
-        renderWord(p);
-        updateCaret();
-        updateLive();
-      }
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-    }
-  }
-
-  function correctChars() {
-    let c = 0;
-    for (let i = 0; i < T.idx; i++) if (T.typed[i] === T.words[i]) c += T.words[i].length + 1;
-    const cur = T.typed[T.idx] || '', w = T.words[T.idx] || '';
-    if (cur && w.startsWith(cur)) c += cur.length;
-    return c;
-  }
-
-  function updateLive() {
-    if (T.timed) {
-      el.counter.textContent = T.started ? Math.max(0, T.timed - T.samples.length) : T.timed;
-    } else {
-      el.counter.textContent = `${Math.min(T.idx, T.words.length)}/${T.words.length}`;
-    }
-    if (T.started) {
-      const min = (performance.now() - T.t0) / 60000;
-      el.liveWpm.textContent = min > 0.03 ? round(correctChars() / 5 / min) : 0;
-      el.liveAcc.textContent = T.keys ? round(T.okKeys / T.keys * 100) : 100;
-    } else {
-      el.live.classList.remove('is-running');
-    }
-  }
-
-  /* ===================== 5. finishing & results ===================== */
-  function consistencyOf(raws) {
-    if (raws.length < 2) return 100;
-    const m = mean(raws);
-    if (!m) return 0;
-    const sd = Math.sqrt(mean(raws.map(r => (r - m) ** 2)));
-    const cv = sd / m;
-    // same shape as the common "kogasa" curve: gentle near 0, flattens toward 0%
-    return clamp(100 * (1 - Math.tanh(cv + cv ** 3 / 3 + cv ** 5 / 5)), 0, 100);
-  }
-
-  function finish() {
-    if (T.done) return;
-    T.done = true;
-    clearInterval(timer);
-    const now = performance.now();
-    const elapsed = T.timed ? T.timed : Math.max(0.5, (now - T.t0) / 1000);
-    const min = elapsed / 60;
-
-    // add a final partial-second sample for word/quote tests
-    const rem = elapsed - T.samples.length;
-    if (!T.timed && rem > 0.3) {
-      T.samples.push({ t: +elapsed.toFixed(1), wpm: round(correctChars() / 5 / min), raw: round(T.secKeys * 12 / rem), err: T.secErr });
-    }
-
-    let correct = 0, incorrect = 0, extra = 0, missed = 0, typedChars = 0;
-    const last = Math.min(T.idx, T.words.length - 1);
-    for (let i = 0; i <= last; i++) {
-      const w = T.words[i], t = T.typed[i] || '';
-      typedChars += t.length;
-      for (let j = 0; j < Math.max(w.length, t.length); j++) {
-        if (j < w.length) {
-          if (j < t.length) t[j] === w[j] ? correct++ : incorrect++;
-          else if (i < T.idx) missed++;
-        } else extra++;
-      }
-    }
-    typedChars += T.idx; // spaces
-
-    const fullSecs = T.samples.filter(s => Number.isInteger(s.t)).map(s => s.raw);
-    const r = {
-      date: Date.now(),
-      label: T.label,
-      wpm: round(correctChars() / 5 / min),
-      raw: round(typedChars / 5 / min),
-      acc: T.keys ? Math.round(T.okKeys / T.keys * 1000) / 10 : 0,
-      consistency: round(consistencyOf(fullSecs.length >= 2 ? fullSecs : T.samples.map(s => s.raw))),
-      time: Math.round(elapsed * 10) / 10,
-      chars: [correct, incorrect, extra, missed],
-      practice: !!T.spec.practice
-    };
-    const valid = elapsed >= 3 && T.keys >= 5 && r.acc >= 40;
-    const pb = valid ? saveResult(r) : null;
-    showResults(r, valid, pb);
-  }
-
-  function saveResult(r) {
-    const hist = store.get('tf-history', []);
-    hist.push({ date: r.date, label: r.label, wpm: r.wpm, raw: r.raw, acc: r.acc, consistency: r.consistency, time: r.time, practice: r.practice });
-    if (hist.length > 500) hist.splice(0, hist.length - 500);
-    store.set('tf-history', hist);
-
-    const keys = store.get('tf-keys', {});
-    Object.entries(T.keyStats).forEach(([k, s]) => {
-      const a = keys[k] || (keys[k] = { hit: 0, miss: 0 });
-      a.hit += s.hit; a.miss += s.miss;
-    });
-    store.set('tf-keys', keys);
-
-    if (r.practice) return null;
-    const pbs = store.get('tf-pbs', {});
-    const prev = pbs[r.label];
-    if (!prev || r.wpm > prev.wpm) {
-      pbs[r.label] = { wpm: r.wpm, acc: r.acc, date: r.date };
-      store.set('tf-pbs', pbs);
-      return { first: !prev, prev: prev ? prev.wpm : 0 };
-    }
+    const miss = Object.entries(r.keyStats).filter(([k, s]) => /^[a-z]$/.test(k) && s.miss >= 2).sort((a, b) => b[1].miss - a[1].miss)[0];
+    if (miss) return { text: `<kbd>${esc(miss[0])}</kbd> tripped you up ${miss[1].miss} times. A 30-second drill on it pays off quickly.`, action: { label: `Drill ${miss[0]}`, type: 'keys', keys: [miss[0]] } };
+    if (r.acc >= 98 && r.consistency >= 75) return { text: 'Clean and steady. Turn on the pace caret to push past your best.', action: { label: 'Race my best', type: 'setting', key: 'paceOn', value: true } };
     return null;
   }
 
-  function showResults(r, valid, pb) {
+  function showResults(r, out) {
     document.body.classList.remove('typing');
-    el.stage.hidden = true;
-    el.results.hidden = false;
-
+    $('#testStage').hidden = true;
+    $('#results').hidden = false;
     $('#rWpm').textContent = r.wpm;
     $('#rAcc').textContent = `${Math.round(r.acc)}%`;
     $('#rType').textContent = r.label;
@@ -452,400 +495,520 @@
     $('#rChars').textContent = r.chars.join('/');
     $('#rTime').textContent = `${r.time}s`;
 
-    const pbEl = $('#rPb');
-    pbEl.hidden = !pb;
-    if (pb) $('#rPbText').textContent = pb.first ? 'First result for this test' : `New personal best (+${r.wpm - pb.prev})`;
+    const pb = out.pb;
+    $('#rPb').hidden = !pb;
+    if (pb) {
+      $('#rPbText').textContent = pb.first ? 'First result for this test' : `New personal best (+${r.wpm - pb.prev})`;
+      if (!pb.first) TF.confetti(innerWidth * 0.25, innerHeight * 0.35);
+    }
+
+    const ch = $('#chResult');
+    ch.hidden = !challenge;
+    if (challenge) {
+      const won = r.challengeWon;
+      ch.className = 'challenge-result ' + (won ? 'won' : 'lost');
+      ch.innerHTML = won
+        ? `<b>You won the challenge.</b> ${r.wpm} wpm against ${challenge.w}. Send it back with your score.`
+        : !r.valid
+          ? `<b>That run didn't count.</b> It was too short or had too many errors. Press <kbd>tab</kbd> <kbd>enter</kbd> to race again.`
+          : `<b>Not this time.</b> ${r.wpm} wpm against ${challenge.w}. Press <kbd>tab</kbd> <kbd>enter</kbd> to try the same text again.`;
+      if (won) TF.confetti();
+    }
+
+    const xr = $('#xpRow');
+    xr.hidden = !out.xp;
+    if (out.xp) {
+      $('#xpGain').textContent = `+${out.xp.gained} XP`;
+      $('#xpLevel').textContent = `Lv ${out.xp.after.level}`;
+      const bar = $('#xpBar');
+      bar.style.transition = 'none';
+      bar.style.width = (out.xp.after.level > out.xp.before.level ? 0 : out.xp.before.pct * 100) + '%';
+      requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transition = ''; bar.style.width = (out.xp.after.pct * 100) + '%'; }));
+    }
+
+    const badges = $('#rBadges');
+    badges.hidden = !out.unlocked.length;
+    badges.innerHTML = out.unlocked.map(a => `<span class="badge-chip"><span class="medal"></span>${esc(a.name)}</span>`).join('');
 
     const note = $('#rNote');
-    note.hidden = valid;
-    if (!valid) note.textContent = 'This one was too short or too rough to count, so it was not saved to your progress.';
+    note.hidden = r.valid;
+    if (!r.valid) note.textContent = 'This run was too short or too rough to count, so it was not saved.';
+
+    const tip = runInsight(r);
+    const tipEl = $('#rTip');
+    tipEl.hidden = !tip;
+    if (tip) {
+      tipEl.innerHTML = `<span class="tip-icon">💡</span><span>${tip.text}</span>${tip.action ? `<button class="btn small">${esc(tip.action.label)}</button>` : ''}`;
+      const btn = tipEl.querySelector('button');
+      if (btn) btn.onclick = () => runAction(tip.action);
+    }
 
     const q = $('#rQuote');
-    q.hidden = !T.spec.quote;
-    if (T.spec.quote) q.innerHTML = `${esc(T.spec.quote.text)}<cite>${esc(T.spec.quote.source)}</cite>`;
+    q.hidden = !r.spec.quote;
+    if (r.spec.quote) q.innerHTML = `${esc(r.spec.quote.text)}<cite>${esc(r.spec.quote.source)}</cite>`;
 
-    const missed = Object.entries(T.keyStats).filter(([, s]) => s.miss > 0).sort((a, b) => b[1].miss - a[1].miss).slice(0, 8);
+    const missed = Object.entries(r.keyStats).filter(([, s]) => s.miss > 0).sort((a, b) => b[1].miss - a[1].miss).slice(0, 8);
     $('#rKeysWrap').hidden = !missed.length;
     $('#rKeys').innerHTML = missed.map(([k, s]) => `<span class="key-chip"><b>${k === ' ' ? 'space' : esc(k)}</b><small>×${s.miss}</small></span>`).join('');
     $('#practiceBtn').hidden = !missed.some(([k]) => /^[a-z]$/.test(k));
+    $('#shareBtn').hidden = !!r.spec.noShare || !!r.spec.practice || !r.valid;
+    $('#replayBtn').hidden = !r.frames.length;
 
-    lineChart($('#rChart'), {
-      xs: T.samples.map(s => s.t),
-      lines: [
-        { name: 'wpm', values: T.samples.map(s => s.wpm), area: true },
-        { name: 'raw', values: T.samples.map(s => s.raw) }
-      ],
-      errors: T.samples.map(s => s.err),
+    TF.lineChart($('#rChart'), {
+      xs: r.samples.map(s => s.t), target: r.spec.paceWpm || 0,
+      lines: [{ values: r.samples.map(s => s.wpm), area: true }, { values: r.samples.map(s => s.raw) }],
+      errors: r.samples.map(s => s.err),
       xFmt: x => `${x}s`,
-      tip: i => {
-        const s = T.samples[i];
-        return `${s.t}s<br>wpm ${s.wpm}<br>raw ${s.raw}${s.err ? `<br><span class="t-err">errors ${s.err}</span>` : ''}`;
-      }
+      tip: i => { const s = r.samples[i]; return `${s.t}s<br>wpm ${s.wpm}<br>raw ${s.raw}${s.err ? `<br><span class="t-err">errors ${s.err}</span>` : ''}`; }
     });
-
-    el.next.focus({ preventScroll: true });
+    $('#nextBtn').focus({ preventScroll: true });
   }
 
-  /* ===================== 6. charts ===================== */
-  function niceMax(v) {
-    // a max that splits into four round ticks
-    const unit = v > 200 ? 25 : v > 80 ? 10 : v > 20 ? 5 : 2.5;
-    return Math.max(10, Math.ceil(v / (unit * 4)) * unit * 4);
+  function playReplay(speed = 1) {
+    if (!lastResult) return;
+    if (stopReplay) stopReplay();
+    $('#replayBox').hidden = false;
+    $$('#replaySpeed .chip').forEach(b => b.setAttribute('aria-pressed', +b.dataset.speed === speed));
+    stopReplay = TF.replay($('#replayView'), lastResult, speed, () => { stopReplay = null; });
   }
 
-  function lineChart(box, cfg) {
-    box._cfg = cfg;
-    const W = Math.max(280, box.clientWidth - (box.classList.contains('tall') ? 0 : 16));
-    const H = box.classList.contains('tall') ? 260 : 210;
-    const P = { l: 34, r: 10, t: 12, b: 24 };
-    const n = cfg.xs.length;
+  $('#nextBtn').addEventListener('click', () => newTest());
+  $('#restartBtn').addEventListener('click', () => newTest());
+  $('#repeatBtn').addEventListener('click', () => { if (lastResult) newTest({ ...lastResult.spec, words: [...lastResult.spec.words] }); });
+  $('#replayBtn').addEventListener('click', () => playReplay(1));
+  $('#replaySpeed').addEventListener('click', e => { const b = e.target.closest('[data-speed]'); if (b) playReplay(+b.dataset.speed); });
+  $('#practiceBtn').addEventListener('click', () => {
+    if (!lastResult) return;
+    const keys = Object.entries(lastResult.keyStats).filter(([, s]) => s.miss > 0).sort((a, b) => b[1].miss - a[1].miss).map(x => x[0]);
+    startDrill('keys', keys);
+  });
+  $('#shareBtn').addEventListener('click', async () => {
+    if (!lastResult) return;
+    const c = { ...lastResult.spec.challengeDesc, w: lastResult.wpm, a: Math.round(lastResult.acc) };
+    delete c.by;
+    const url = `${location.origin}${location.pathname}#challenge=${TF.encode(c)}`;
+    try { await navigator.clipboard.writeText(url); TF.toast('Challenge link copied. Send it to a friend.', { icon: '🔗' }); }
+    catch (e) { window.prompt('Copy this challenge link:', url); }
+  });
+  $('#challengeExit').addEventListener('click', () => { challenge = null; history.replaceState(null, '', '#test'); newTest(); });
 
-    if (!n) {
-      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}"><text class="empty-msg" x="${W / 2}" y="${H / 2}" text-anchor="middle">Not enough data yet</text></svg>`;
-      return;
-    }
-
-    const maxY = niceMax(Math.max(...cfg.lines.flatMap(l => l.values), 0));
-    const iw = W - P.l - P.r, ih = H - P.t - P.b;
-    const x = i => P.l + (n === 1 ? iw / 2 : i * iw / (n - 1));
-    const y = v => P.t + ih * (1 - v / maxY);
-
-    let grid = '', axis = '';
-    for (let k = 0; k <= 4; k++) {
-      const v = maxY * k / 4, yy = y(v);
-      grid += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}"/>`;
-      axis += `<text x="${P.l - 8}" y="${yy + 4}" text-anchor="end">${round(v)}</text>`;
-    }
-    const ticks = Math.min(n, 7);
-    const used = new Set();
-    for (let k = 0; k < ticks; k++) {
-      const i = ticks === 1 ? 0 : Math.round(k * (n - 1) / (ticks - 1));
-      if (used.has(i)) continue;
-      used.add(i);
-      axis += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(cfg.xFmt ? cfg.xFmt(cfg.xs[i], i) : cfg.xs[i])}</text>`;
-    }
-
-    let paths = '';
-    cfg.lines.forEach((ln, li) => {
-      const pts = ln.values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
-      if (ln.area && n > 1) paths += `<path class="area" d="M${x(0)},${y(0)} L${pts.join(' L')} L${x(n - 1)},${y(0)} Z"/>`;
-      paths += n > 1
-        ? `<polyline class="line line-${li}" points="${pts.join(' ')}"/>`
-        : `<circle cx="${x(0)}" cy="${y(ln.values[0])}" r="4" class="err" style="fill:var(--accent)"/>`;
-    });
-
-    let errs = '';
-    if (cfg.errors) {
-      cfg.errors.forEach((e, i) => {
-        if (e > 0) errs += `<circle class="err" cx="${x(i)}" cy="${y(cfg.lines[0].values[i])}" r="${clamp(2.5 + e * 0.6, 3, 6)}"><title>${e} error${e > 1 ? 's' : ''}</title></circle>`;
-      });
-    }
-
-    box.innerHTML = `
-      <svg viewBox="0 0 ${W} ${H}" height="${H}" preserveAspectRatio="none">
-        <defs><linearGradient id="tfArea" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stop-color="var(--accent)" stop-opacity=".22"/>
-          <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
-        </linearGradient></defs>
-        <g class="grid">${grid}</g>
-        <g class="axis">${axis}</g>
-        ${paths}${errs}
-        <line class="guide" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}"/>
-        <circle class="hover-dot" r="4.5" cx="0" cy="0"/>
-        <rect class="hit" x="${P.l}" y="0" width="${iw}" height="${H}" fill="transparent"/>
-      </svg>
-      <div class="tip"></div>`;
-
-    if (!cfg.tip) return;
-    const svg = box.querySelector('svg'), tip = box.querySelector('.tip');
-    const guide = box.querySelector('.guide'), dot = box.querySelector('.hover-dot');
-    const move = ev => {
-      const rect = svg.getBoundingClientRect();
-      const px = (ev.clientX - rect.left) * (W / rect.width);
-      const i = clamp(n === 1 ? 0 : Math.round((px - P.l) / iw * (n - 1)), 0, n - 1);
-      guide.setAttribute('x1', x(i)); guide.setAttribute('x2', x(i));
-      dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(cfg.lines[0].values[i]));
-      tip.innerHTML = cfg.tip(i);
-      const left = x(i) / W * rect.width + (box.classList.contains('tall') ? 0 : 8);
-      const tw = tip.offsetWidth;
-      tip.style.left = clamp(left + 12, 0, box.clientWidth - tw) + 'px';
-      if (left + 12 + tw > box.clientWidth) tip.style.left = Math.max(0, left - tw - 12) + 'px';
-      box.classList.add('hovering');
-    };
-    svg.addEventListener('pointermove', move);
-    svg.addEventListener('pointerleave', () => box.classList.remove('hovering'));
-  }
-
-  /* ===================== 7. keyboard, heatmap & progress ===================== */
-  const KB_ROWS = ['`1234567890-=', 'qwertyuiop[]\\', "asdfghjkl;'", 'zxcvbnm,./'];
-  const SHIFTED = { '~': '`', '!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0', '_': '-', '+': '=', '{': '[', '}': ']', '|': '\\', ':': ';', '"': "'", '<': ',', '>': '.', '?': '/' };
-  const baseKey = ch => SHIFTED[ch] || ch.toLowerCase();
-
-  function buildKeyboard(box) {
-    box._keys = {};
-    box.innerHTML = '';
-    KB_ROWS.concat([' ']).forEach((row, ri) => {
-      const r = document.createElement('div');
-      r.className = `kb-row r${ri}`;
-      [...row].forEach(k => {
-        const s = document.createElement('span');
-        s.className = 'key' + (k === ' ' ? ' space' : '');
-        s.textContent = k === ' ' ? 'space' : k;
-        box._keys[k] = s;
-        r.appendChild(s);
-      });
-      box.appendChild(r);
-    });
-  }
-
-  let litKey = null;
-  function highlightNextKey() {
-    if (el.kb.hidden || !el.kb._keys) return;
-    if (litKey) litKey.classList.remove('next');
-    litKey = null;
-    if (!T || T.done) return;
-    const w = T.words[T.idx] || '', t = T.typed[T.idx] || '';
-    let ch;
-    if (t.length < w.length && w.startsWith(t)) ch = w[t.length];
-    else if (t === w) ch = ' ';
-    else return; // there's a typo to fix first
-    const k = el.kb._keys[baseKey(ch)];
-    if (k) { k.classList.add('next'); litKey = k; }
-  }
-
-  function weakKeys(stats, min = 8) {
-    return Object.entries(stats)
-      .filter(([k, s]) => /^[a-z]$/.test(k) && s.hit + s.miss >= min && s.miss > 0)
-      .map(([k, s]) => [k, s.miss / (s.hit + s.miss), s])
-      .sort((a, b) => b[1] - a[1]);
-  }
+  /* ===================== 6. progress ===================== */
+  let heatMode = 'errors';
 
   function renderProgress() {
-    const hist = store.get('tf-history', []);
-    const empty = !hist.length;
-    $('#progressEmpty').hidden = !empty;
-    $('#progressBody').hidden = empty;
-    if (empty) return;
-
-    const recent = hist.slice(-10);
-    const best = hist.reduce((b, h) => h.wpm > b.wpm ? h : b, hist[0]);
+    const hist = P.history();
+    const m = P.meta();
+    const l = P.learn();
+    const lv = P.level(m.xp);
+    const tests = hist.filter(h => !h.practice);
+    const recent = tests.slice(-10);
+    const best = tests.length ? Math.max(...tests.map(h => h.wpm)) : 0;
+    const total = Object.values(m.days).reduce((s, x) => s + x, 0);
     const cards = [
-      ['tests', hist.length, ''],
-      ['time typing', fmtDuration(hist.reduce((s, h) => s + h.time, 0)), ''],
-      ['best', best.wpm, 'wpm', true],
-      ['avg last 10', round(mean(recent.map(h => h.wpm))), 'wpm'],
-      ['accuracy last 10', round(mean(recent.map(h => h.acc))), '%']
+      ['level', lv.level, `${lv.into}/${lv.need} xp`, true],
+      ['streak', P.streak(m), 'days'],
+      ['best', best || '–', best ? 'wpm' : ''],
+      ['avg last 10', recent.length ? Math.round(mean(recent.map(h => h.wpm))) : '–', recent.length ? 'wpm' : ''],
+      ['accuracy', recent.length ? Math.round(mean(recent.map(h => h.acc))) : '–', recent.length ? '%' : ''],
+      ['time typing', TF.fmtDuration(total), `${hist.length + l.lessons} sessions`]
     ];
-    $('#statCards').innerHTML = cards.map(([k, v, u, hl]) =>
-      `<div class="card${hl ? ' hl' : ''}"><div class="k">${k}</div><div class="v">${v}${u ? `<small>${u}</small>` : ''}</div></div>`).join('');
+    $('#statCards').innerHTML = cards.map(([k, v, u, hl]) => `<div class="card${hl ? ' hl' : ''}"><div class="k">${k}</div><div class="v">${v}</div><div class="u">${u}</div></div>`).join('');
 
-    const last = hist.slice(-50);
-    const avg = last.map((_, i) => round(mean(last.slice(Math.max(0, i - 4), i + 1).map(h => h.wpm))));
-    lineChart($('#historyChart'), {
-      xs: last.map((h, i) => i + 1),
-      lines: [{ name: 'wpm', values: last.map(h => h.wpm), area: true }, { name: 'avg', values: avg }],
-      xFmt: (x, i) => fmtDate(last[i].date),
-      tip: i => `${esc(last[i].label)}<br>${fmtDate(last[i].date, true)}<br>wpm ${last[i].wpm} · acc ${Math.round(last[i].acc)}%`
+    TF.calendar($('#calendar'), m.days, m.goal || 10);
+    const activeDays = Object.values(m.days).filter(x => x > 0).length;
+    $('#calMeta').textContent = `${activeDays} active day${activeDays === 1 ? '' : 's'} · goal ${m.goal || 10} min`;
+
+    $('#insights').innerHTML = P.insights(settings.layout).map((c, i) => `
+      <div class="insight ${c.tone}">
+        <div class="insight-title">${esc(c.title)}</div>
+        <div class="insight-body">${c.html ? c.body : esc(c.body)}</div>
+        ${c.action ? `<button class="btn small" data-insight="${i}">${esc(c.action.label)}</button>` : ''}
+      </div>`).join('');
+    const ins = P.insights(settings.layout);
+    $$('#insights [data-insight]').forEach(b => { b.onclick = () => runAction(ins[+b.dataset.insight].action); });
+
+    const last = tests.slice(-50);
+    const avg = last.map((_, i) => Math.round(mean(last.slice(Math.max(0, i - 4), i + 1).map(h => h.wpm))));
+    TF.lineChart($('#historyChart'), {
+      xs: last.map((_, i) => i + 1), height: 240,
+      lines: [{ values: last.map(h => h.wpm), area: true }, { values: avg }],
+      xFmt: (x, i) => TF.fmtDate(last[i].date),
+      tip: i => `${esc(last[i].label)}<br>${TF.fmtDate(last[i].date, true)}<br>wpm ${last[i].wpm} · acc ${Math.round(last[i].acc)}%`
     });
 
-    // heatmap
-    const keys = store.get('tf-keys', {});
-    const hk = $('#heatKeyboard');
-    if (!hk._keys) buildKeyboard(hk);
-    Object.entries(hk._keys).forEach(([k, node]) => {
-      const s = keys[k];
-      const total = s ? s.hit + s.miss : 0;
-      node.classList.toggle('has-data', total >= 5);
-      if (total >= 5) {
-        const rate = s.miss / total;
-        const pct = round(clamp(rate * 6, 0, 1) * 85);
-        node.style.background = `color-mix(in srgb, var(--error) ${pct}%, var(--surface-2))`;
-        node.style.color = pct > 45 ? 'var(--on-accent)' : '';
-        node.title = `${k === ' ' ? 'space' : k}: ${(rate * 100).toFixed(1)}% missed of ${total}`;
-      } else {
-        node.style.background = ''; node.style.color = ''; node.title = `${k === ' ' ? 'space' : k}: not enough data`;
-      }
-    });
-    const weak = weakKeys(keys).slice(0, 6);
-    $('#weakKeys').innerHTML = weak.length
-      ? weak.map(([k, r]) => `<span class="key-chip"><b>${esc(k)}</b><small>${(r * 100).toFixed(1)}%</small></span>`).join('')
-      : '<span class="none">Not enough misses yet to call out any keys.</span>';
-    $('#practiceWeakBtn').hidden = !weak.length;
+    renderHeat();
+    renderFingers();
 
-    // personal bests
-    const pbs = Object.entries(store.get('tf-pbs', {})).sort((a, b) => b[1].wpm - a[1].wpm);
+    const pairs = P.slowBigrams().filter(([b]) => /^[a-z]{2}$/.test(b)).slice(0, 8);
+    $('#pairList').innerHTML = pairs.length
+      ? pairs.map(([b, s]) => `<div class="pair"><kbd>${esc(b)}</kbd><span class="pbar"><span style="width:${clamp(s.ms / pairs[0][1].ms * 100, 5, 100)}%"></span></span><span class="pv">${Math.round(s.ms)} ms</span></div>`).join('')
+      : '<p class="muted small">Type a few lessons or tests to see which letter-to-letter moves slow you down.</p>';
+    $('#pairDrill').hidden = pairs.length < 2;
+    $('#pairDrill').onclick = () => startDrill('bigrams', pairs.slice(0, 5).map(p => p[0]));
+
+    const conf = P.topConfusions().filter(c => c.n >= 2).slice(0, 8);
+    $('#confList').innerHTML = conf.length
+      ? conf.map(c => `<div class="pair conf"><kbd>${esc(c.expected)}</kbd><span class="arrow">→</span><kbd class="bad">${esc(c.typed === ' ' ? 'space' : c.typed)}</kbd><span class="pv">${c.n}×</span><button class="btn small ghost" data-drill="${esc(c.expected)}">drill</button></div>`).join('')
+      : '<p class="muted small">No repeated mix-ups yet.</p>';
+    $$('#confList [data-drill]').forEach(b => { b.onclick = () => startDrill('keys', [b.dataset.drill]); });
+
+    const got = Object.keys(m.ach).length;
+    $('#achMeta').textContent = `${got} of ${P.ACHIEVEMENTS.length}`;
+    $('#badges').innerHTML = P.ACHIEVEMENTS.map(a => {
+      const t = m.ach[a.id];
+      return `<div class="badge${t ? ' got' : ''}" title="${esc(a.desc)}${t ? ` · ${TF.fmtDate(t)}` : ''}"><span class="medal"></span><span class="b-name">${esc(a.name)}</span><span class="b-desc">${esc(a.desc)}</span></div>`;
+    }).join('');
+
+    $('#recentTable tbody').innerHTML = hist.length
+      ? hist.slice(-12).reverse().map(h => `<tr><td class="dim">${TF.fmtDate(h.date, true)}</td><td>${esc(h.label)}</td><td class="num strong">${h.wpm}</td><td class="num">${Math.round(h.acc)}%</td><td class="num">${h.consistency}%</td></tr>`).join('')
+      : '<tr><td colspan="5" class="dim">No tests yet. Lessons from Learn are tracked above.</td></tr>';
+    const pbs = Object.entries(P.pbs()).sort((a, b) => b[1].wpm - a[1].wpm);
     $('#pbTable tbody').innerHTML = pbs.length
-      ? pbs.map(([k, p]) => `<tr><td>${esc(k)}</td><td class="num strong">${p.wpm}</td><td class="num">${Math.round(p.acc)}%</td><td class="num dim">${fmtDate(p.date)}</td></tr>`).join('')
-      : '<tr><td colspan="4" class="dim">Personal bests show up after your first full test.</td></tr>';
-
-    // recent
-    $('#recentTable tbody').innerHTML = hist.slice(-15).reverse().map(h =>
-      `<tr><td class="dim">${fmtDate(h.date, true)}</td><td>${esc(h.label)}</td><td class="num strong">${h.wpm}</td><td class="num">${h.raw}</td><td class="num">${Math.round(h.acc)}%</td><td class="num">${h.consistency}%</td></tr>`).join('');
+      ? pbs.map(([k, p]) => `<tr><td>${esc(k)}</td><td class="num strong">${p.wpm}</td><td class="num">${Math.round(p.acc)}%</td></tr>`).join('')
+      : '<tr><td colspan="3" class="dim">Your bests show up after a test.</td></tr>';
   }
 
-  /* ===================== 8. wiring ===================== */
-  let view = 'test';
+  function renderHeat() {
+    const hk = $('#heatKeyboard');
+    if (hk._layout !== settings.layout) TF.renderKeyboard(hk, settings.layout, {});
+    hk.classList.toggle('show-fingers', heatMode === 'fingers');
+    $$('#heatMode .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.heat === heatMode));
+    const keys = P.keys();
+    const speeds = Object.values(keys).filter(s => s.n >= 5 && s.ms).map(s => TF.msToWpm(s.ms));
+    const lo = Math.min(...speeds), hi = Math.max(...speeds);
+    Object.entries(hk._keys).forEach(([k, node]) => {
+      const s = keys[k];
+      node.style.background = ''; node.style.color = ''; node.title = '';
+      node.classList.remove('has-data');
+      if (heatMode === 'fingers') { node.title = TF.FINGERS[node.dataset.f]; return; }
+      if (heatMode === 'errors') {
+        const total = s ? s.hit + s.miss : 0;
+        if (total >= 5) {
+          const rate = s.miss / total, pct = Math.round(clamp(rate * 6, 0, 1) * 85);
+          node.classList.add('has-data');
+          node.style.background = `color-mix(in srgb, var(--error) ${pct}%, var(--surface-2))`;
+          if (pct > 45) node.style.color = '#fff';
+          node.title = `${k === ' ' ? 'space' : k}: ${(rate * 100).toFixed(1)}% missed of ${total}`;
+        }
+      } else if (s && s.n >= 5 && s.ms) {
+        const w = TF.msToWpm(s.ms);
+        const t = hi > lo ? (w - lo) / (hi - lo) : 1;
+        node.classList.add('has-data');
+        node.style.background = `color-mix(in srgb, var(--good) ${Math.round(t * 100)}%, var(--warn))`;
+        node.style.color = '#fff';
+        node.title = `${k}: ${Math.round(w)} wpm (${Math.round(s.ms)} ms)`;
+      }
+    });
+    $('#heatLegend').innerHTML = heatMode === 'errors' ? '<span>fewer errors</span><span class="heat-bar err"></span><span>more</span>'
+      : heatMode === 'speed' ? '<span>slower</span><span class="heat-bar spd"></span><span>faster</span>'
+        : TF.FINGER_ORDER.map(f => `<span class="fdot f-${f}"></span>${TF.FINGERS[f].replace('left ', 'L ').replace('right ', 'R ')}`).join(' ');
+  }
+  $('#heatMode').addEventListener('click', e => { const b = e.target.closest('[data-heat]'); if (b) { heatMode = b.dataset.heat; renderHeat(); } });
+
+  function renderFingers() {
+    const fs = P.fingerStats(settings.layout);
+    const max = Math.max(1, ...fs.map(f => f.ms ? TF.msToWpm(f.ms) : 0));
+    $('#fingerBars').innerHTML = fs.map(f => {
+      const w = f.ms ? Math.round(TF.msToWpm(f.ms)) : 0;
+      return `<div class="fbar"><span class="fname"><span class="fdot f-${f.f}"></span>${f.name}</span>
+        <span class="ftrack"><span class="ffill f-${f.f}" style="width:${w / max * 100}%"></span></span>
+        <span class="fval">${w ? w + ' wpm' : '–'}</span><span class="fmiss">${f.n ? (f.miss * 100).toFixed(1) + '%' : ''}</span></div>`;
+    }).join('') + '<p class="muted small">Key speed per finger, with the share of keystrokes missed.</p>';
+  }
+
+  /* ===================== 7. settings drawer & palette ===================== */
+  const SCHEMA = [
+    ['Appearance', [
+      { key: 'theme', label: 'Theme', type: 'theme' },
+      { key: 'fontSize', label: 'Text size', type: 'seg', options: [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']] },
+      { key: 'focusMode', label: 'Fade the interface while typing', type: 'toggle' }
+    ]],
+    ['Caret', [
+      { key: 'caret', label: 'Caret style', type: 'seg', options: [['line', 'line'], ['block', 'block'], ['underline', 'underline']] },
+      { key: 'smoothCaret', label: 'Smooth caret', type: 'toggle' },
+      { key: 'paceOn', label: 'Pace caret in tests', type: 'toggle' },
+      { key: 'pace', label: 'Pace to race', type: 'seg', options: [['pb', 'my best'], ['avg', 'my average'], ['custom', 'custom']], when: () => settings.paceOn },
+      { key: 'paceWpm', label: 'Custom pace', type: 'range', min: 20, max: 200, step: 5, unit: 'wpm', when: () => settings.paceOn && settings.pace === 'custom' }
+    ]],
+    ['Typing', [
+      { key: 'strict', label: 'Stop on error', hint: 'Wrong keys are rejected; you must type the right one.', type: 'toggle' },
+      { key: 'blind', label: 'Blind mode', hint: 'Hide mistakes while you type. Results still count them.', type: 'toggle' }
+    ]],
+    ['Sound', [
+      { key: 'sound', label: 'Keystroke sounds', type: 'toggle' },
+      { key: 'soundStyle', label: 'Sound', type: 'seg', options: [['soft', 'soft'], ['click', 'click'], ['typewriter', 'typewriter']], when: () => settings.sound },
+      { key: 'volume', label: 'Volume', type: 'range', min: 0, max: 1, step: 0.05, pct: true, when: () => settings.sound }
+    ]],
+    ['Keyboard', [
+      { key: 'layout', label: 'Layout', type: 'seg', options: Object.entries(TF.LAYOUTS).map(([k, v]) => [k, v.name]) },
+      { key: 'keyboard', label: 'Show keyboard in tests', type: 'toggle' },
+      { key: 'fingers', label: 'Colour keys by finger', type: 'toggle' }
+    ]],
+    ['Learning', [
+      { key: 'target', label: 'Target speed', hint: 'Keys unlock when every learned key reaches this speed.', type: 'range', min: 15, max: 120, step: 5, unit: 'wpm' },
+      { key: '_goal', label: 'Daily goal', type: 'range', min: 5, max: 60, step: 5, unit: 'min' },
+      { type: 'button', label: 'Reset Learn progress', action: 'resetLearn', danger: true }
+    ]],
+    ['Your data', [
+      { type: 'buttons', items: [['Export progress', 'export'], ['Import', 'import'], ['Reset everything', 'resetAll', true]] }
+    ]]
+  ];
+
+  function renderSettings() {
+    const body = $('#settingsBody');
+    const val = k => k === '_goal' ? P.meta().goal : settings[k];
+    body.innerHTML = SCHEMA.map(([title, items]) => `<section class="set-sec"><h3>${title}</h3>${items.filter(it => !it.when || it.when()).map(it => {
+      if (it.type === 'theme') return `<div class="themes-grid">${THEMES.map(([id, name]) => `<button class="theme-opt" data-set-theme="${id}" aria-pressed="${settings.theme === id}"><span class="tp" data-theme="${id}"><i></i><i></i><i></i></span>${name}</button>`).join('')}</div>`;
+      if (it.type === 'toggle') return `<label class="set-row"><span><span class="sl">${it.label}</span>${it.hint ? `<span class="sh">${it.hint}</span>` : ''}</span><input type="checkbox" class="switch" data-set="${it.key}"${val(it.key) ? ' checked' : ''}></label>`;
+      if (it.type === 'seg') return `<div class="set-row"><span class="sl">${it.label}</span><div class="seg">${it.options.map(([v, l]) => `<button class="chip" data-set="${it.key}" data-val="${v}" aria-pressed="${val(it.key) === v}">${l}</button>`).join('')}</div></div>`;
+      if (it.type === 'range') {
+        const v = val(it.key);
+        return `<div class="set-row col"><span class="sl">${it.label}<output>${it.pct ? Math.round(v * 100) + '%' : v + ' ' + it.unit}</output></span>${it.hint ? `<span class="sh">${it.hint}</span>` : ''}<input type="range" data-set="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}"></div>`;
+      }
+      if (it.type === 'button') return `<div class="set-row"><button class="btn small${it.danger ? ' ghost danger' : ''}" data-act="${it.action}">${it.label}</button></div>`;
+      if (it.type === 'buttons') return `<div class="set-row wrap">${it.items.map(([l, a, d]) => `<button class="btn small${d ? ' ghost danger' : ''}" data-act="${a}">${l}</button>`).join('')}</div>`;
+      return '';
+    }).join('')}</section>`).join('');
+  }
+
+  $('#settingsBody').addEventListener('click', e => {
+    const t = e.target.closest('[data-set-theme]');
+    if (t) { setSetting('theme', t.dataset.setTheme); return; }
+    const s = e.target.closest('button[data-set]');
+    if (s) { setSetting(s.dataset.set, s.dataset.val); if (s.dataset.set === 'layout') { renderLearnPanel(); } return; }
+    const a = e.target.closest('[data-act]');
+    if (a) dataAction(a.dataset.act);
+  });
+  $('#settingsBody').addEventListener('change', e => {
+    const i = e.target;
+    if (i.matches('input[type=checkbox][data-set]')) { setSetting(i.dataset.set, i.checked); if (i.dataset.set === 'paceOn' && testEng && !testEng.isRunning()) newTest(); }
+  });
+  $('#settingsBody').addEventListener('input', e => {
+    const i = e.target;
+    if (!i.matches('input[type=range][data-set]')) return;
+    const k = i.dataset.set, v = +i.value;
+    const it = SCHEMA.flatMap(x => x[1]).find(x => x.key === k);
+    i.previousElementSibling.closest('.set-row').querySelector('output').textContent = it.pct ? Math.round(v * 100) + '%' : `${v} ${it.unit}`;
+    if (k === '_goal') { const m = P.meta(); m.goal = v; P.saveMeta(m); updateHeader(); return; }
+    settings[k] = v; save();
+    if (k === 'target') renderLearnPanel();
+  });
+
+  function dataAction(act) {
+    if (act === 'export') {
+      const blob = new Blob([JSON.stringify(P.exportAll(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `typefast-progress-${TF.dayKey()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } else if (act === 'import') {
+      $('#importFile').click();
+    } else if (act === 'resetLearn') {
+      if (!confirm('Reset Learn progress back to six letters? Your key statistics are kept.')) return;
+      P.resetLearn(); learnState.last = learnState.prev = null; newLesson(); TF.toast('Learn progress reset');
+    } else if (act === 'resetAll') {
+      if (!confirm('Delete all tests, lessons, statistics, XP and achievements from this browser?')) return;
+      P.resetAll(); learnState.last = learnState.prev = null; updateHeader(); newLesson(); TF.toast('All progress cleared');
+      if (view === 'progress') renderProgress();
+    }
+  }
+  $('#importFile').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try { P.importAll(JSON.parse(await f.text())); TF.toast('Progress imported'); updateHeader(); renderLearnPanel(); if (view === 'progress') renderProgress(); }
+    catch (err) { TF.toast('That file is not a TypeFast export.'); }
+    e.target.value = '';
+  });
+
+  function openSettings() {
+    renderSettings();
+    $('#settings').classList.add('open');
+    $('#settings').setAttribute('aria-hidden', 'false');
+    $('#scrim').hidden = false;
+    setTimeout(() => { const f = $('#settingsBody button, #settingsBody input'); if (f) f.focus(); }, 60);
+  }
+  function closeSettings() {
+    $('#settings').classList.remove('open');
+    $('#settings').setAttribute('aria-hidden', 'true');
+    $('#scrim').hidden = true;
+    const e = activeEngine(); if (e) e.focus();
+  }
+  $('#settingsBtn').addEventListener('click', openSettings);
+  $('#settingsClose').addEventListener('click', closeSettings);
+  $('#scrim').addEventListener('click', closeSettings);
+
+  /* command palette */
+  function commands() {
+    const c = [];
+    const add = (group, label, run, keys = '') => c.push({ group, label, run, keys });
+    ['learn', 'test', 'progress', 'about'].forEach(v => add('Go to', v[0].toUpperCase() + v.slice(1), () => go(v)));
+    [15, 30, 60, 120].forEach(n => add('Test', `Time ${n} seconds`, () => { challenge = null; settings.mode = 'time'; settings.time = n; save(); applySettings(); go('test'); newTest(); }));
+    [10, 25, 50, 100].forEach(n => add('Test', `Words ${n}`, () => { challenge = null; settings.mode = 'words'; settings.words = n; save(); applySettings(); go('test'); newTest(); }));
+    ['short', 'medium', 'long'].forEach(q => add('Test', `Quote ${q}`, () => { challenge = null; settings.mode = 'quote'; settings.quote = q; save(); applySettings(); go('test'); newTest(); }));
+    Object.keys(CODE).forEach(l => add('Test', `Code ${l}`, () => { challenge = null; settings.mode = 'code'; settings.codeLang = l; save(); applySettings(); go('test'); newTest(); }));
+    add('Test', 'Custom text', () => { go('test'); openCustom(); });
+    add('Drill', 'Practise my weakest keys', () => startDrill('keys', P.weakKeys().map(x => x[0])));
+    add('Drill', 'Practise my slowest letter pairs', () => startDrill('bigrams', P.slowBigrams().filter(([b]) => /^[a-z]{2}$/.test(b)).slice(0, 5).map(x => x[0])));
+    THEMES.forEach(([id, name]) => add('Theme', name, () => setSetting('theme', id)));
+    [['punctuation', 'punctuation'], ['numbers', 'numbers'], ['paceOn', 'pace caret'], ['strict', 'stop on error'], ['blind', 'blind mode'], ['sound', 'keystroke sounds'], ['keyboard', 'keyboard in tests'], ['focusMode', 'focus mode']]
+      .forEach(([k, l]) => add('Toggle', `${settings[k] ? 'Turn off' : 'Turn on'} ${l}`, () => { setSetting(k, !settings[k]); if (view === 'test' && !testEng.isRunning()) newTest(); }));
+    Object.entries(TF.LAYOUTS).forEach(([k, v]) => add('Layout', v.name, () => { setSetting('layout', k); renderLearnPanel(); }));
+    add('Data', 'Export progress', () => dataAction('export'));
+    add('Data', 'Import progress', () => dataAction('import'));
+    add('App', 'Open settings', openSettings);
+    return c;
+  }
+
+  let palItems = [], palSel = 0;
+  function openPalette() {
+    $('#palette').hidden = false;
+    $('#paletteInput').value = '';
+    filterPalette();
+    $('#paletteInput').focus();
+  }
+  function closePalette() { $('#palette').hidden = true; const e = activeEngine(); if (e) e.focus(); }
+  function filterPalette() {
+    const q = $('#paletteInput').value.trim().toLowerCase();
+    const all = commands();
+    const score = c => {
+      const s = `${c.group} ${c.label}`.toLowerCase();
+      if (!q) return 1;
+      if (s.includes(q)) return 3 - s.indexOf(q) / 100;
+      let i = 0; for (const ch of s) if (ch === q[i]) i++;
+      return i === q.length ? 1 : 0;
+    };
+    palItems = all.map(c => [c, score(c)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 40);
+    palSel = 0;
+    paintPalette();
+  }
+  function paintPalette() {
+    $('#paletteList').innerHTML = palItems.length
+      ? palItems.map((c, i) => `<li role="option" data-i="${i}" aria-selected="${i === palSel}"><span class="pg">${esc(c.group)}</span>${esc(c.label)}</li>`).join('')
+      : '<li class="empty">No matching commands</li>';
+    const sel = $('#paletteList [aria-selected="true"]');
+    if (sel) sel.scrollIntoView({ block: 'nearest' });
+  }
+  function runPalette(i) { const c = palItems[i]; if (!c) return; closePalette(); c.run(); }
+  $('#paletteInput').addEventListener('input', filterPalette);
+  $('#paletteInput').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); palSel = Math.min(palItems.length - 1, palSel + 1); paintPalette(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); palSel = Math.max(0, palSel - 1); paintPalette(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runPalette(palSel); }
+    else if (e.key === 'Escape') { e.preventDefault(); closePalette(); }
+  });
+  $('#paletteList').addEventListener('mousedown', e => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); runPalette(+li.dataset.i); } });
+  $('#palette').addEventListener('mousedown', e => { if (e.target.id === 'palette') closePalette(); });
+  $('#paletteBtn').addEventListener('click', openPalette);
+
+  /* ===================== 8. routing, shortcuts, boot ===================== */
+  let view = 'learn';
+  const activeEngine = () => view === 'learn' ? learnEng : view === 'test' && $('#results').hidden ? testEng : null;
+
+  function go(name) {
+    if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+    showView(name);
+  }
+
   function showView(name) {
-    if (!['test', 'progress', 'about'].includes(name)) name = 'test';
+    if (!['learn', 'test', 'progress', 'about'].includes(name)) name = 'learn';
+    const prev = view;
     view = name;
     document.body.dataset.view = name;
     $$('.view').forEach(v => { v.hidden = v.id !== `view-${name}`; });
     $$('.nav-link').forEach(a => a.dataset.view === name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     document.body.classList.remove('typing');
-    if (name === 'progress') renderProgress();
-    if (name === 'test') {
-      if (!T || (T.started && !T.done) || (T.done && el.results.hidden)) newTest();
-      else if (!el.stage.hidden) { requestAnimationFrame(() => { measure(); updateCaret(true); focusInput(); }); }
-    } else if (T && T.started && !T.done) {
-      clearInterval(timer); T.done = true; // abandon a running test when leaving
+    if (prev !== name) {
+      if (prev === 'learn' && learnEng.isRunning()) learnEng.abort();
+      if (prev === 'test' && testEng.isRunning()) testEng.abort();
+    }
+    if (name === 'learn') {
+      $('#learnIntro').hidden = !!settings.introSeen;
+      const t = learnEng.test;
+      if (!t || t.done) newLesson(); else requestAnimationFrame(() => { learnEng.refresh(); learnEng.focus(); renderLearnPanel(); });
+    } else if (name === 'test') {
+      const t = testEng.test;
+      if (!t || (t.done && $('#results').hidden)) newTest();
+      else requestAnimationFrame(() => { testEng.refresh(); if ($('#results').hidden) testEng.focus(); else TF.redrawCharts(); });
+    } else if (name === 'progress') {
+      renderProgress();
     }
     window.scrollTo({ top: 0 });
   }
 
-  function syncConfig() {
-    $$('[data-toggle]').forEach(b => b.setAttribute('aria-pressed', !!settings[b.dataset.toggle]));
-    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === settings.mode));
-    $$('[data-time]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.time === settings.time));
-    $$('[data-words]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.words === settings.words));
-    $$('[data-quote]').forEach(b => b.setAttribute('aria-pressed', b.dataset.quote === settings.quote));
-    $$('.opts').forEach(g => { g.hidden = g.dataset.for !== settings.mode; });
-    const noFlags = settings.mode === 'quote' || settings.mode === 'custom';
-    $$('[data-toggle="punctuation"], [data-toggle="numbers"]').forEach(b => { b.disabled = noFlags; });
-    el.kb.hidden = !settings.keyboard;
-    if (settings.keyboard && !el.kb._keys) buildKeyboard(el.kb);
-    $$('.swatch').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === settings.theme));
-  }
+  window.addEventListener('hashchange', () => {
+    const h = location.hash.slice(1);
+    if (h.startsWith('challenge=')) { loadChallenge(h); return; }
+    showView(h);
+  });
 
-  function applyTheme(t) {
-    settings.theme = t;
-    document.documentElement.dataset.theme = t;
-    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
-    $('meta[name="theme-color"]').setAttribute('content', bg);
-    saveSettings();
-    syncConfig();
-    // charts read CSS variables, but redraw so the tooltip colors etc. match
-    redrawCharts();
-  }
-
-  function redrawCharts() {
-    ['#rChart', '#historyChart'].forEach(sel => {
-      const b = $(sel);
-      if (b._cfg && b.offsetParent) lineChart(b, b._cfg);
-    });
-  }
-
-  function openCustom() {
-    const d = $('#customDialog');
-    $('#customText').value = settings.custom || '';
-    if (typeof d.showModal === 'function') d.showModal();
-    else { const t = prompt('Custom text', settings.custom); if (t != null) useCustom(t); }
-    setTimeout(() => $('#customText').focus(), 30);
-  }
-  function useCustom(text) {
-    const clean = String(text).replace(/\s+/g, ' ').trim();
-    if (!clean) { toast('Add some text first.'); return; }
-    settings.custom = clean.slice(0, 5000);
-    settings.mode = 'custom';
-    saveSettings(); syncConfig(); newTest();
-  }
-
-  // config clicks
-  $('#config').addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const d = b.dataset;
-    if (d.action === 'custom') { openCustom(); return; }
-    if (d.toggle) settings[d.toggle] = !settings[d.toggle];
-    else if (d.mode) settings.mode = d.mode;
-    else if (d.time) settings.time = +d.time;
-    else if (d.words) settings.words = +d.words;
-    else if (d.quote) settings.quote = d.quote;
-    saveSettings();
-    syncConfig();
-    if (d.toggle === 'keyboard') { if (el.results.hidden) { updateCaret(true); focusInput(); } return; }
+  function loadChallenge(h) {
+    const c = TF.decode(h.slice('challenge='.length));
+    if (!c || !c.m || c.s == null || !c.w) { TF.toast('That challenge link is broken.'); go('test'); return; }
+    challenge = c;
+    view = '';
+    showView('test');
     newTest();
-  });
+    TF.toast(`Challenge loaded: beat ${c.w} wpm`, { icon: '🏁' });
+  }
 
-  $('#customForm').addEventListener('submit', e => {
-    if (e.submitter && e.submitter.value === 'ok') useCustom($('#customText').value);
-  });
-  $('#customDialog').addEventListener('close', () => { if (view === 'test') focusInput(); });
-
-  $$('.swatch').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.theme)));
-
-  el.input.addEventListener('input', onInput);
-  el.input.addEventListener('keydown', onKeydown);
-  el.input.addEventListener('paste', e => e.preventDefault());
-  el.input.addEventListener('focus', () => el.wrap.classList.remove('is-unfocused'));
-  el.input.addEventListener('blur', () => el.wrap.classList.add('is-unfocused'));
-  el.wrap.addEventListener('mousedown', e => { e.preventDefault(); focusInput(); });
-
-  el.restart.addEventListener('click', () => newTest());
-  el.next.addEventListener('click', () => newTest());
-  $('#repeatBtn').addEventListener('click', () => newTest({ ...T.spec }));
-  $('#practiceBtn').addEventListener('click', () => {
-    const keys = Object.entries(T.keyStats).filter(([, s]) => s.miss > 0).sort((a, b) => b[1].miss - a[1].miss).map(x => x[0]);
-    const spec = practiceSpec(keys);
-    if (spec) newTest(spec);
-  });
-  $('#practiceWeakBtn').addEventListener('click', () => {
-    const spec = practiceSpec(weakKeys(store.get('tf-keys', {})).map(x => x[0]));
-    if (spec) { location.hash = '#test'; showView('test'); newTest(spec); }
-  });
-  $('#clearBtn').addEventListener('click', () => {
-    if (!confirm('Clear all saved tests, personal bests and key stats from this browser?')) return;
-    ['tf-history', 'tf-pbs', 'tf-keys'].forEach(store.del);
-    renderProgress();
-    toast('History cleared');
-  });
-
-  // views via hash
-  window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
-
-  // global shortcuts
   document.addEventListener('keydown', e => {
-    if (view !== 'test' || document.querySelector('dialog[open]')) return;
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      (el.results.hidden ? el.restart : el.next).focus();
-      return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#palette').hidden ? openPalette() : closePalette(); return; }
+    if (!$('#palette').hidden || document.querySelector('dialog[open]')) return;
+    if ($('#settings').classList.contains('open')) { if (e.key === 'Escape') closeSettings(); return; }
+    if (view === 'test') {
+      if (e.key === 'Tab') { e.preventDefault(); ($('#results').hidden ? $('#restartBtn') : $('#nextBtn')).focus(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); newTest(); return; }
+    } else if (view === 'learn') {
+      if (e.key === 'Escape') { e.preventDefault(); newLesson(); return; }
+      if (e.key === 'Tab' && learnEng.isRunning()) { e.preventDefault(); newLesson(); return; }
     }
-    if (e.key === 'Escape') { e.preventDefault(); newTest(); return; }
-    if (!el.results.hidden) return;
+    const eng = activeEngine();
+    if (!eng) return;
     const t = e.target;
-    const inControl = t && t !== el.input && (t.matches('input, textarea, select') || (t.matches('button, a') && (e.key === 'Enter' || e.key === ' ')));
-    if (t !== el.input && !inControl && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace')) {
-      focusInput();
-    }
+    if (t === eng.input || mod || e.altKey) return;
+    if (t.matches && (t.matches('input, textarea, select') || (t.matches('button, a, [role=listitem]') && (e.key === 'Enter' || e.key === ' ')))) return;
+    if (e.key.length === 1 || e.key === 'Backspace') eng.focus();
   });
 
-  // show the chrome again when the mouse moves
+  // focus mode: hide chrome while typing, bring it back on mouse movement
   let lastMove = 0;
   document.addEventListener('mousemove', e => {
     if (!document.body.classList.contains('typing')) return;
     const now = performance.now();
-    if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3 && now - lastMove > 50) document.body.classList.remove('typing');
+    if (Math.abs(e.movementX) + Math.abs(e.movementY) > 4 && now - lastMove > 40) document.body.classList.remove('typing');
     lastMove = now;
   });
+  const onStart = () => { if (settings.focusMode) document.body.classList.add('typing'); };
 
   let rz;
   window.addEventListener('resize', () => {
     clearTimeout(rz);
-    rz = setTimeout(() => {
-      if (T && !el.stage.hidden) { measure(); updateCaret(true); }
-      redrawCharts();
-    }, 120);
+    rz = setTimeout(() => { learnEng.refresh(); testEng.refresh(); TF.redrawCharts(); }, 120);
   });
 
-  // fonts change glyph widths: re-measure once they load
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (T && !el.stage.hidden) { measure(); updateCaret(true); } });
+  // engines
+  learnEng = TF.createEngine($('#learnEngine'), {
+    settings, onStart,
+    onProgress: live => renderLive($('#learnLive'), live, '#learnKb', '#learnFinger'),
+    onFinish: r => { document.body.classList.remove('typing'); onLessonFinish(r); }
+  });
+  testEng = TF.createEngine($('#testEngine'), {
+    settings, onStart,
+    moreWords: n => genWords(n, WORDS, (challenge || settings).p ?? settings.punctuation, (challenge || settings).nu ?? settings.numbers, false),
+    onProgress: live => renderLive($('#testLive'), live, '#testKb', '#testFinger'),
+    onFinish: onTestFinish
+  });
+
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { learnEng.refresh(); testEng.refresh(); });
 
   // boot
-  document.documentElement.dataset.theme = settings.theme;
-  syncConfig();
-  showView(location.hash.slice(1) || 'test');
-  if (!T) newTest();
+  applySettings();
+  updateHeader();
+  const h = location.hash.slice(1);
+  if (h.startsWith('challenge=')) loadChallenge(h);
+  else showView(h || 'learn');
 
-  // tiny hook for automated tests
-  window.TypeFast = { get test() { return T; }, newTest, settings };
+  window.TypeFast = { settings, learn: learnEng, test: testEng, profile: P, go, newTest, newLesson };
 })();

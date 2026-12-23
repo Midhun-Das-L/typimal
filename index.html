@@ -3,44 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TypeFast · typing practice and speed tests</title>
-  <meta name="description" content="A calm, fast typing trainer. Timed tests, quotes, custom text, live stats, progress history and drills for the keys that slow you down.">
+  <title>TypeFast · adaptive typing tutor and speed tests</title>
+  <meta name="description" content="An adaptive typing tutor that learns your weak keys, unlocks letters as you improve, coaches you with plain-language insights, and lets you race your best or a friend.">
   <meta name="theme-color" content="#f6f5f1">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%233355e0'/><rect x='14.25' y='7' width='3.5' height='18' rx='1.75' fill='white'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <script>
-    try { var t = JSON.parse(localStorage.getItem('tf-settings') || '{}').theme; if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    try { var s = JSON.parse(localStorage.getItem('tf-settings') || '{}'); if (s.theme) document.documentElement.dataset.theme = s.theme; } catch (e) {}
   </script>
 </head>
-<body data-view="test">
-  <a class="skip" href="#wordsWrap">Skip to the test</a>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
 
-  <header class="topbar fade-when-typing">
-    <a class="brand" href="#test" aria-label="TypeFast home">
+  <header class="topbar chrome">
+    <a class="brand" href="#learn" aria-label="TypeFast home">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-word">typefast</span>
     </a>
     <nav class="nav" aria-label="Main">
+      <a class="nav-link" href="#learn" data-view="learn">Learn</a>
       <a class="nav-link" href="#test" data-view="test">Test</a>
       <a class="nav-link" href="#progress" data-view="progress">Progress</a>
       <a class="nav-link" href="#about" data-view="about">About</a>
     </nav>
-    <div class="themes" role="group" aria-label="Theme">
-      <button class="swatch" data-theme="paper" title="Paper" aria-label="Paper theme"></button>
-      <button class="swatch" data-theme="dune" title="Dune" aria-label="Dune theme"></button>
-      <button class="swatch" data-theme="ink" title="Ink" aria-label="Ink theme"></button>
-      <button class="swatch" data-theme="lagoon" title="Lagoon" aria-label="Lagoon theme"></button>
+    <div class="top-actions">
+      <a class="chip-stat" id="goalChip" href="#progress" title="Today's practice and your streak">
+        <svg class="ring" viewBox="0 0 36 36" width="24" height="24" aria-hidden="true">
+          <circle cx="18" cy="18" r="15" class="ring-bg"/>
+          <circle cx="18" cy="18" r="15" class="ring-fg" id="goalRing" pathLength="100" stroke-dasharray="0 100"/>
+        </svg>
+        <span id="goalText">0/10m</span>
+        <span class="streak" id="streakWrap" title="Day streak">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2c1 3.5-1.5 5-1.5 7.5 0 1.4 1 2.5 2.3 2.5 1.6 0 2.4-1.3 2.2-3.2 2.3 1.6 3.5 4.1 3.5 6.6A6.5 6.5 0 0 1 12 22a6.5 6.5 0 0 1-6.5-6.6C5.5 10 12 7.5 12 2Z" fill="currentColor"/></svg>
+          <span id="streakText">0</span>
+        </span>
+      </a>
+      <a class="chip-stat level" id="levelChip" href="#progress" title="Level">
+        <span class="lv">Lv <b id="levelText">1</b></span>
+        <span class="lvbar"><span id="levelBar"></span></span>
+      </a>
+      <button class="icon-btn sm" id="paletteBtn" title="Command palette (Ctrl K)" aria-label="Open command palette">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6H6.5a2.5 2.5 0 1 0 2.5 2.5V6Zm0 0h6m-6 0v12m6-12V8.5A2.5 2.5 0 1 0 17.5 6H15Zm0 0v12m-6 0H6.5A2.5 2.5 0 1 1 9 15.5V18Zm0 0h6m0 0v-2.5a2.5 2.5 0 1 1 2.5 2.5H15Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+      <button class="icon-btn sm" id="settingsBtn" title="Settings" aria-label="Open settings">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.5 7.5 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4.9 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
     </div>
   </header>
 
-  <main class="shell">
-    <!-- ============ TEST ============ -->
-    <section class="view" id="view-test" aria-label="Typing test">
-      <div class="config fade-when-typing" id="config" role="toolbar" aria-label="Test settings">
-        <div class="group">
+  <main class="shell" id="main">
+    <!-- ================= LEARN ================= -->
+    <section class="view" id="view-learn" aria-labelledby="learnTitle">
+      <h1 class="sr-only" id="learnTitle">Adaptive lessons</h1>
+
+      <div class="intro chrome" id="learnIntro" hidden>
+        <div>
+          <h2>Learn to type fast, one key at a time</h2>
+          <p>You start with six common letters. TypeFast times every keystroke, builds lessons around your slowest key, and unlocks a new letter once every key you have reaches your target speed.</p>
+        </div>
+        <button class="btn primary" id="introGo">Got it, let's type</button>
+      </div>
+
+      <div class="key-strip chrome" id="keyStrip" role="list" aria-label="Letters and their progress"></div>
+
+      <div class="learn-metrics chrome">
+        <div class="lm">
+          <span class="k">speed</span>
+          <span class="v"><span id="lSpeed">–</span><small>wpm</small></span>
+          <span class="d" id="lSpeedD"></span>
+        </div>
+        <div class="lm">
+          <span class="k">accuracy</span>
+          <span class="v"><span id="lAcc">–</span><small>%</small></span>
+          <span class="d" id="lAccD"></span>
+        </div>
+        <div class="lm">
+          <span class="k">lessons</span>
+          <span class="v" id="lLessons">0</span>
+          <span class="d muted" id="lLetters">6 of 26 letters</span>
+        </div>
+        <div class="focus-card" id="focusCard">
+          <div class="fc-letter" id="fcLetter">e</div>
+          <div class="fc-body">
+            <div class="fc-title"><span id="fcTitle">Focus key</span><span class="fc-finger" id="fcFinger"></span></div>
+            <div class="fc-bar"><span id="fcBar"></span><i id="fcTarget"></i></div>
+            <div class="fc-meta" id="fcMeta">No data yet</div>
+          </div>
+        </div>
+        <div class="forecast" id="forecast">
+          <span class="k">forecast</span>
+          <span id="forecastText">A forecast appears after a few lessons.</span>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="live" id="learnLive"></div>
+        <div id="learnEngine"></div>
+        <div class="finger-hint" id="learnFinger" aria-live="off"></div>
+        <div class="keyboard" id="learnKb"></div>
+      </div>
+
+      <div class="panel chrome learn-history">
+        <div class="panel-head">
+          <h2>Lesson speed</h2>
+          <div class="legend"><span class="sw sw-accent"></span>wpm per lesson <span class="sw sw-target"></span>target</div>
+        </div>
+        <div class="chart flat" id="learnChart" role="img" aria-label="Speed per lesson"></div>
+      </div>
+    </section>
+
+    <!-- ================= TEST ================= -->
+    <section class="view" id="view-test" aria-labelledby="testTitle" hidden>
+      <h1 class="sr-only" id="testTitle">Typing test</h1>
+      <div class="config chrome" id="config" role="toolbar" aria-label="Test settings">
+        <div class="group flags">
           <button class="chip" data-toggle="punctuation"><span class="glyph">@</span>punctuation</button>
           <button class="chip" data-toggle="numbers"><span class="glyph">#</span>numbers</button>
         </div>
@@ -49,87 +128,71 @@
           <button class="chip" data-mode="time">time</button>
           <button class="chip" data-mode="words">words</button>
           <button class="chip" data-mode="quote">quote</button>
+          <button class="chip" data-mode="code">code</button>
           <button class="chip" data-mode="custom">custom</button>
         </div>
         <span class="divider" aria-hidden="true"></span>
         <div class="group opts" data-for="time">
-          <button class="chip" data-time="15">15</button>
-          <button class="chip" data-time="30">30</button>
-          <button class="chip" data-time="60">60</button>
-          <button class="chip" data-time="120">120</button>
+          <button class="chip" data-time="15">15</button><button class="chip" data-time="30">30</button>
+          <button class="chip" data-time="60">60</button><button class="chip" data-time="120">120</button>
         </div>
         <div class="group opts" data-for="words">
-          <button class="chip" data-words="10">10</button>
-          <button class="chip" data-words="25">25</button>
-          <button class="chip" data-words="50">50</button>
-          <button class="chip" data-words="100">100</button>
+          <button class="chip" data-words="10">10</button><button class="chip" data-words="25">25</button>
+          <button class="chip" data-words="50">50</button><button class="chip" data-words="100">100</button>
         </div>
         <div class="group opts" data-for="quote">
-          <button class="chip" data-quote="short">short</button>
-          <button class="chip" data-quote="medium">medium</button>
-          <button class="chip" data-quote="long">long</button>
-          <button class="chip" data-quote="all">all</button>
+          <button class="chip" data-quote="short">short</button><button class="chip" data-quote="medium">medium</button>
+          <button class="chip" data-quote="long">long</button><button class="chip" data-quote="all">all</button>
+        </div>
+        <div class="group opts" data-for="code">
+          <button class="chip" data-lang="javascript">javascript</button><button class="chip" data-lang="python">python</button>
+          <button class="chip" data-lang="sql">sql</button>
         </div>
         <div class="group opts" data-for="custom">
           <button class="chip" data-action="custom">edit text</button>
         </div>
         <span class="divider" aria-hidden="true"></span>
         <div class="group">
-          <button class="chip icon" data-toggle="keyboard" title="Show on-screen keyboard" aria-label="On-screen keyboard">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <button class="chip icon" data-toggle="paceOn" title="Pace caret: race a ghost" aria-label="Pace caret">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 21a8 8 0 1 0-8-8m8 0 4-4M4 13h2m2-6.5 1.2 1.2M12 5v2m6.4-.4-1.2 1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+          <button class="chip icon" data-toggle="keyboard" title="On-screen keyboard" aria-label="On-screen keyboard">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
           </button>
         </div>
       </div>
 
-      <div class="stage" id="stage">
-        <div class="live" id="live">
-          <span class="counter" id="liveCounter">30</span>
-          <span class="live-stat"><span id="liveWpm">0</span> wpm</span>
-          <span class="live-stat"><span id="liveAcc">100</span>% acc</span>
-        </div>
+      <div class="challenge-banner" id="challengeBanner" hidden>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 21V4m0 0h11l-2 4 2 4H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span id="challengeText">Challenge</span>
+        <button class="btn small ghost" id="challengeExit">Leave challenge</button>
+      </div>
 
-        <div class="words-wrap is-unfocused" id="wordsWrap" tabindex="-1">
-          <input id="input" class="ghost-input" type="text" aria-label="Type the words shown"
-                 autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
-          <div class="words" id="words" aria-hidden="true">
-            <div class="words-inner" id="wordsInner">
-              <div class="caret" id="caret"></div>
-              <div class="word-list" id="wordList"></div>
-            </div>
-          </div>
-          <div class="focus-hint" id="focusHint" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 3l13 8-6 1.5L9 19z" fill="currentColor"/></svg>
-            Click here or start typing
-          </div>
-        </div>
-
+      <div class="stage" id="testStage">
+        <div class="live" id="testLive"></div>
+        <div id="testEngine"></div>
         <div class="stage-actions">
           <button class="icon-btn" id="restartBtn" title="Restart (Tab, Enter)" aria-label="Restart test">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
-
-        <div class="keyboard live-kb" id="liveKeyboard" hidden></div>
+        <div class="finger-hint" id="testFinger" aria-live="off"></div>
+        <div class="keyboard" id="testKb" hidden></div>
       </div>
 
-      <!-- ============ RESULTS ============ -->
+      <!-- results -->
       <div class="results" id="results" hidden>
+        <div class="challenge-result" id="chResult" hidden></div>
         <div class="res-top">
           <div class="res-big">
-            <div class="metric">
-              <span class="metric-label">wpm</span>
-              <span class="metric-value accent" id="rWpm">0</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">accuracy</span>
-              <span class="metric-value" id="rAcc">0%</span>
-            </div>
+            <div class="metric"><span class="metric-label">wpm</span><span class="metric-value accent" id="rWpm">0</span></div>
+            <div class="metric"><span class="metric-label">accuracy</span><span class="metric-value" id="rAcc">0%</span></div>
             <div class="pb-badge" id="rPb" hidden>
               <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z" fill="currentColor"/></svg>
               <span id="rPbText">New personal best</span>
             </div>
           </div>
-          <div class="chart" id="rChart" role="img" aria-label="Speed over the course of the test"></div>
+          <div class="chart card-chart" id="rChart" role="img" aria-label="Speed over the course of the test"></div>
         </div>
 
         <dl class="res-grid">
@@ -140,7 +203,15 @@
           <div><dt>time</dt><dd id="rTime">0s</dd></div>
         </dl>
 
+        <div class="xp-row" id="xpRow">
+          <span class="xp-gain" id="xpGain">+0 XP</span>
+          <div class="xp-bar"><span id="xpBar"></span></div>
+          <span class="xp-level" id="xpLevel">Lv 1</span>
+        </div>
+
+        <div class="res-badges" id="rBadges" hidden></div>
         <p class="res-note" id="rNote" hidden></p>
+        <div class="tip-card" id="rTip" hidden></div>
         <blockquote class="res-quote" id="rQuote" hidden></blockquote>
 
         <div class="res-keys" id="rKeysWrap" hidden>
@@ -148,144 +219,223 @@
           <div class="key-chips" id="rKeys"></div>
         </div>
 
+        <div class="replay-box" id="replayBox" hidden>
+          <div class="replay-head">
+            <span>Replay</span>
+            <div class="seg" id="replaySpeed">
+              <button class="chip" data-speed="1" aria-pressed="true">1×</button>
+              <button class="chip" data-speed="2">2×</button>
+              <button class="chip" data-speed="4">4×</button>
+            </div>
+          </div>
+          <div class="replay-view" id="replayView"></div>
+        </div>
+
         <div class="res-actions">
-          <button class="btn primary" id="nextBtn">
-            Next test
-            <span class="kbd-hint"><kbd>tab</kbd><kbd>enter</kbd></span>
-          </button>
-          <button class="btn" id="repeatBtn">Repeat this test</button>
+          <button class="btn primary" id="nextBtn">Next test <span class="kbd-hint"><kbd>tab</kbd><kbd>enter</kbd></span></button>
+          <button class="btn" id="repeatBtn">Repeat</button>
+          <button class="btn" id="replayBtn">Watch replay</button>
           <button class="btn" id="practiceBtn">Practice missed keys</button>
+          <button class="btn" id="shareBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Challenge a friend
+          </button>
         </div>
       </div>
 
-      <p class="hints fade-when-typing">
-        <kbd>tab</kbd> + <kbd>enter</kbd> restart
-        <span class="dot" aria-hidden="true"></span>
-        <kbd>esc</kbd> new test
-        <span class="dot" aria-hidden="true"></span>
-        <kbd>ctrl</kbd> + <kbd>backspace</kbd> delete word
+      <p class="hints chrome">
+        <kbd>tab</kbd> + <kbd>enter</kbd> restart <span class="dot"></span>
+        <kbd>esc</kbd> new test <span class="dot"></span>
+        <kbd>ctrl</kbd> + <kbd>k</kbd> commands
       </p>
     </section>
 
-    <!-- ============ PROGRESS ============ -->
+    <!-- ================= PROGRESS ================= -->
     <section class="view" id="view-progress" aria-labelledby="progressTitle" hidden>
       <div class="page-head">
         <h1 id="progressTitle">Progress</h1>
-        <p class="lede">Everything stays in this browser. Nothing is uploaded.</p>
+        <p class="lede">Your speed, habits and weak spots. Everything stays in this browser.</p>
       </div>
 
-      <div class="empty" id="progressEmpty" hidden>
-        <p>No finished tests yet. Take one and your speed, accuracy and weak keys will show up here.</p>
-        <a class="btn primary" href="#test">Start a test</a>
+      <div class="cards" id="statCards"></div>
+
+      <div class="split even">
+        <div class="panel">
+          <div class="panel-head"><h2>Practice calendar</h2><span class="muted small" id="calMeta"></span></div>
+          <div class="cal-wrap" id="calendar"></div>
+          <div class="legend cal-legend"><span>less</span><i class="cal l0"></i><i class="cal l1"></i><i class="cal l2"></i><i class="cal l3"></i><i class="cal l4"></i><span>more</span></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Coach</h2><span class="muted small">notes from your typing data</span></div>
+          <div class="insights" id="insights"></div>
+        </div>
       </div>
 
-      <div id="progressBody">
-        <div class="cards" id="statCards"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Speed over your last tests</h2>
+          <div class="legend"><span class="sw sw-accent"></span>wpm <span class="sw sw-sub"></span>5-test average</div>
+        </div>
+        <div class="chart flat tall" id="historyChart" role="img" aria-label="Words per minute across recent tests"></div>
+      </div>
 
+      <div class="split">
         <div class="panel">
           <div class="panel-head">
-            <h2>Speed over your last tests</h2>
-            <div class="legend"><span class="sw sw-accent"></span>wpm <span class="sw sw-sub"></span>5-test average</div>
-          </div>
-          <div class="chart tall" id="historyChart" role="img" aria-label="Words per minute across recent tests"></div>
-        </div>
-
-        <div class="split">
-          <div class="panel">
-            <div class="panel-head">
-              <h2>Where your errors land</h2>
-              <div class="legend heat-legend"><span>fewer</span><span class="heat-bar"></span><span>more</span></div>
-            </div>
-            <div class="keyboard heat-kb" id="heatKeyboard"></div>
-            <div class="weak-row">
-              <div class="key-chips" id="weakKeys"></div>
-              <button class="btn small" id="practiceWeakBtn">Practice weak keys</button>
+            <h2>Your keyboard</h2>
+            <div class="seg" id="heatMode">
+              <button class="chip" data-heat="errors" aria-pressed="true">errors</button>
+              <button class="chip" data-heat="speed">speed</button>
+              <button class="chip" data-heat="fingers">fingers</button>
             </div>
           </div>
-          <div class="panel">
-            <div class="panel-head"><h2>Personal bests</h2></div>
-            <table class="table" id="pbTable">
-              <thead><tr><th>test</th><th class="num">wpm</th><th class="num">acc</th><th class="num">date</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
+          <div class="keyboard heat-kb" id="heatKeyboard"></div>
+          <div class="legend heat-legend" id="heatLegend"></div>
         </div>
-
         <div class="panel">
-          <div class="panel-head">
-            <h2>Recent tests</h2>
-            <button class="btn small ghost danger" id="clearBtn">Clear history</button>
-          </div>
+          <div class="panel-head"><h2>Speed by finger</h2></div>
+          <div class="finger-bars" id="fingerBars"></div>
+        </div>
+      </div>
+
+      <div class="split even">
+        <div class="panel">
+          <div class="panel-head"><h2>Slowest letter pairs</h2><button class="btn small" id="pairDrill">Drill them</button></div>
+          <div class="pair-list" id="pairList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Keys you mix up</h2></div>
+          <div class="pair-list" id="confList"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Achievements</h2><span class="muted small" id="achMeta"></span></div>
+        <div class="badges" id="badges"></div>
+      </div>
+
+      <div class="split">
+        <div class="panel">
+          <div class="panel-head"><h2>Recent tests</h2></div>
           <div class="table-scroll">
             <table class="table" id="recentTable">
-              <thead><tr><th>when</th><th>test</th><th class="num">wpm</th><th class="num">raw</th><th class="num">acc</th><th class="num">consistency</th></tr></thead>
+              <thead><tr><th>when</th><th>test</th><th class="num">wpm</th><th class="num">acc</th><th class="num">cons.</th></tr></thead>
               <tbody></tbody>
             </table>
           </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Personal bests</h2></div>
+          <table class="table" id="pbTable">
+            <thead><tr><th>test</th><th class="num">wpm</th><th class="num">acc</th></tr></thead>
+            <tbody></tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <!-- ============ ABOUT ============ -->
+    <!-- ================= ABOUT ================= -->
     <section class="view prose" id="view-about" aria-labelledby="aboutTitle" hidden>
       <div class="page-head">
-        <h1 id="aboutTitle">How TypeFast works</h1>
-        <p class="lede">Type the words. Fix mistakes or move on. When the test ends you see how fast, how clean, and how steady you were.</p>
+        <h1 id="aboutTitle">How TypeFast teaches</h1>
+        <p class="lede">Most typing sites measure you. TypeFast measures every key, then builds the next lesson from what it learned.</p>
       </div>
-
       <div class="about-grid">
         <div class="panel">
-          <h2>What the numbers mean</h2>
+          <h2>Adaptive lessons</h2>
+          <p>Learn mode starts with six frequent letters: e n i t r l. Every keystroke is timed. Each key's speed is a running average, and the slowest key becomes your <em>focus key</em>: about half the words in the next lesson contain it.</p>
+          <p>When every unlocked key is at or above your target speed, the next letter unlocks. Words are generated by a small language model trained on English, so even with six letters they look and feel like real words.</p>
+        </div>
+        <div class="panel">
+          <h2>The numbers</h2>
           <dl class="defs">
-            <dt>wpm</dt><dd>Characters in correctly typed words, including the spaces after them, divided by five, per minute. Mistyped words don't count.</dd>
-            <dt>raw</dt><dd>Every character you typed, right or wrong, divided by five, per minute. The gap between raw and wpm is what mistakes cost you.</dd>
-            <dt>accuracy</dt><dd>The share of keystrokes that matched the expected character, counted as you type, so a fixed mistake still counts.</dd>
-            <dt>consistency</dt><dd>How even your speed was from second to second. 100% means a perfectly steady rhythm.</dd>
+            <dt>wpm</dt><dd>Characters in correctly typed words, plus the spaces after them, divided by five, per minute.</dd>
+            <dt>raw</dt><dd>Every character typed, right or wrong, divided by five, per minute.</dd>
+            <dt>accuracy</dt><dd>Correct keystrokes over all keystrokes, so fixed mistakes still count.</dd>
+            <dt>consistency</dt><dd>How even your speed was second to second.</dd>
+            <dt>key speed</dt><dd>Time from the previous correct keystroke to this one, shown as the wpm you would type at that pace.</dd>
           </dl>
+        </div>
+        <div class="panel">
+          <h2>Ways to practise</h2>
+          <ul class="plain">
+            <li><b>Learn</b>: adaptive lessons with key unlocking and a forecast.</li>
+            <li><b>Test</b>: timed, word count, public-domain quotes, real code in JavaScript, Python and SQL, or your own text.</li>
+            <li><b>Pace caret</b>: race a ghost at your best, your average or any speed.</li>
+            <li><b>Drills</b>: one-click practice built from your weak keys, slow letter pairs or mix-ups.</li>
+            <li><b>Challenges</b>: send a link; your friend gets the exact same text and races your score.</li>
+          </ul>
         </div>
         <div class="panel">
           <h2>Shortcuts</h2>
           <ul class="shortcuts">
-            <li><span><kbd>tab</kbd> then <kbd>enter</kbd></span><span>restart, or go to the next test</span></li>
-            <li><span><kbd>esc</kbd></span><span>new test right away</span></li>
-            <li><span><kbd>backspace</kbd> on an empty word</span><span>go back to fix the previous word</span></li>
-            <li><span><kbd>ctrl</kbd> + <kbd>backspace</kbd></span><span>clear the current word</span></li>
+            <li><span><kbd>ctrl</kbd> + <kbd>k</kbd></span><span>command palette</span></li>
+            <li><span><kbd>tab</kbd> then <kbd>enter</kbd></span><span>restart or next test</span></li>
+            <li><span><kbd>esc</kbd></span><span>new test or lesson</span></li>
+            <li><span><kbd>backspace</kbd> on an empty word</span><span>fix the previous word</span></li>
+            <li><span><kbd>enter</kbd></span><span>new line in code mode</span></li>
           </ul>
-          <h2>Getting faster</h2>
-          <p>Accuracy first. Speed follows a clean rhythm, not the other way round. Check the heatmap on the Progress page, then use <em>Practice weak keys</em> for a short drill built from words that use them.</p>
         </div>
         <div class="panel wide">
           <h2>Open source</h2>
-          <p>TypeFast is plain HTML, CSS and JavaScript with no build step. Word lists live in <code>data/words.js</code> and quotes in <code>data/quotes.js</code>, so adding to them is a good first contribution. Ideas, bugs and pull requests are welcome on <a href="https://github.com/Midhun-Das-L/typefast">GitHub</a>.</p>
+          <p>Plain HTML, CSS and JavaScript, no build step, no tracking. Word lists, quotes, code snippets and keyboard layouts each live in their own file, so they're easy to extend. Contributions are welcome on <a href="https://github.com/Midhun-Das-L/typefast">GitHub</a>.</p>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer fade-when-typing">
-    <span>typefast</span>
-    <span class="dot" aria-hidden="true"></span>
-    <a href="https://github.com/Midhun-Das-L/typefast">source</a>
-    <span class="dot" aria-hidden="true"></span>
+  <footer class="footer chrome">
+    <span>typefast</span><span class="dot"></span>
+    <a href="https://github.com/Midhun-Das-L/typefast">source</a><span class="dot"></span>
     <a href="https://github.com/Midhun-Das-L/typefast/blob/main/CONTRIBUTING.md">contribute</a>
   </footer>
+
+  <!-- settings drawer -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="settings" aria-labelledby="settingsTitle" aria-hidden="true">
+    <div class="drawer-head">
+      <h2 id="settingsTitle">Settings</h2>
+      <button class="icon-btn sm" id="settingsClose" aria-label="Close settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="settingsBody"></div>
+  </aside>
+
+  <!-- command palette -->
+  <div class="palette" id="palette" hidden>
+    <div class="palette-box" role="dialog" aria-label="Command palette">
+      <input id="paletteInput" type="text" placeholder="Type a command: mode, theme, drill, settings..." autocomplete="off" spellcheck="false">
+      <ul id="paletteList" role="listbox"></ul>
+      <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>enter</kbd> run</span><span><kbd>esc</kbd> close</span></div>
+    </div>
+  </div>
 
   <dialog class="dialog" id="customDialog" aria-labelledby="customTitle">
     <form method="dialog" id="customForm">
       <h2 id="customTitle">Custom text</h2>
-      <p class="muted">Paste anything: an article paragraph, code comments, a speech you're learning. Line breaks become spaces.</p>
+      <p class="muted">Paste anything: an article, notes, a speech you're learning. Line breaks become spaces.</p>
       <textarea id="customText" rows="7" spellcheck="false"></textarea>
       <div class="dialog-actions">
         <button class="btn" value="cancel" formnovalidate>Cancel</button>
-        <button class="btn primary" value="ok" id="customOk">Use this text</button>
+        <button class="btn primary" value="ok">Use this text</button>
       </div>
     </form>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script src="data/words.js"></script>
   <script src="data/quotes.js"></script>
+  <script src="data/code.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/layouts.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/profile.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

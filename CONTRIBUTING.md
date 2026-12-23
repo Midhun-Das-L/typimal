@@ -14,23 +14,27 @@ Thanks for helping out. TypeFast is plain HTML, CSS and JavaScript, so you can w
 
 - **Words**: add common words to `data/words.js`. Lowercase, letters only.
 - **Quotes**: add quotes to `data/quotes.js`. Only use **public-domain** text (generally published before 1929) and include the author, work and year in `source`. Use plain ASCII punctuation (straight quotes, no em dashes) so every keyboard can type them.
-- **Themes**: copy a `[data-theme]` block in `css/styles.css`, pick your colours, and add a matching `.swatch` button in `index.html`. Check that untyped text, typed text and errors are all easy to tell apart.
+- **Code snippets**: add to `data/code.js` under a language. Write them yourself (no copied code), indent with spaces, keep lines short. A new language key shows up in the palette automatically; add a button for it in the code options in `index.html`.
+- **Keyboard layouts**: add four rows to `TF.LAYOUTS` in `js/layouts.js`, with the same row lengths as QWERTY. Finger zones are assigned by position.
+- **Achievements**: add an entry to `P.ACHIEVEMENTS` in `js/profile.js` with an id, name, description and test function.
+- **Themes**: copy a `[data-theme]` block in `css/styles.css`, pick your colours (including `--good` and `--warn`), and add it to `THEMES` in `js/app.js`. Check that untyped text, typed text and errors are all easy to tell apart.
 
 ## Bigger ideas
 
 Open an issue first so we can agree on the approach. Some directions that would be welcome:
 
-- More languages and word lists
-- Additional keyboard layouts (Dvorak, Colemak, AZERTY) for the on-screen keyboard
-- Sound feedback options
-- Exporting and importing progress
+- More languages and word lists (the language model trains on whatever list it is given)
+- More keyboard layouts, such as AZERTY and Workman
+- Live multiplayer races
+- Lessons for numbers and symbols
 - Accessibility improvements
 
 ## Code style
 
 - No frameworks or build tools; keep the site loadable straight from the file system.
 - Two-space indentation, single quotes in JavaScript, semicolons.
-- Keep functions small and named for what they do. `js/app.js` is split into numbered sections; put new code in the section it belongs to.
+- Keep functions small and named for what they do. Each file in `js/` has one job (see the project structure in the README); `js/app.js` is split into numbered sections.
+- The typing engine (`js/engine.js`) must not know about pages or storage. Wire new behaviour through its callbacks.
 - Respect `prefers-reduced-motion` for any new animation.
 
 ## Reporting bugs
