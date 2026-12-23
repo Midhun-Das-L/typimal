@@ -1,4 +1,4 @@
-<div align="center">
+o<div align="center">
 
 <img src="docs/images/banner.png" alt="Typimal: What kind of typist are you?" width="100%">
 
@@ -283,9 +283,6 @@ Everything lives in your browser's `localStorage`: tests, lessons, key statistic
 
 Words, quotes, code snippets, layouts, themes, achievements and features are all welcome. Each lives in its own small file. See [CONTRIBUTING.md](CONTRIBUTING.md) for where things go and how to test.
 
-## 🙏 Acknowledgements
-
-Inspired by the adaptive approach of [keybr](https://github.com/aradzie/keybr.com), the minimalism of Monkeytype, and the fun of personality-style typing results. All code, creatures and artwork here are original. Quotes are from public-domain works.
 
 ## 📄 License
 
