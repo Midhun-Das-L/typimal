@@ -110,15 +110,23 @@
     m.xp += gained;
     const day = TF.dayKey();
     m.days[day] = (m.days[day] || 0) + r.time;
+    let newCreature = false;
+    if (r.creature) {
+      m.creatures = m.creatures || {};
+      if (!m.creatures[r.creature]) { m.creatures[r.creature] = Date.now(); newCreature = true; }
+    }
     const after = P.level(m.xp);
     P.saveMeta(m);
     const unlocked = P.checkAchievements(r);
-    return { pb, xp: { gained, before, after, total: m.xp }, unlocked };
+    return { pb, xp: { gained, before, after, total: m.xp }, unlocked, newCreature };
   };
 
   /* ---------- achievements ---------- */
   P.ACHIEVEMENTS = [
     { id: 'first', name: 'First steps', desc: 'Finish a test or lesson', test: () => true },
+    { id: 'sprint', name: 'One-minute wonder', desc: 'Finish the one-minute test', test: c => c.r.kind === 'sprint' },
+    { id: 'zoo3', name: 'Field guide', desc: 'Discover 3 typing creatures', test: c => Object.keys(c.m.creatures || {}).length >= 3 },
+    { id: 'zoo9', name: 'Full menagerie', desc: 'Discover all 9 typing creatures', test: c => Object.keys(c.m.creatures || {}).length >= 9 },
     { id: 'wpm40', name: 'Cruising', desc: 'Reach 40 wpm in a test', test: c => c.r.kind !== 'learn' && c.r.wpm >= 40 },
     { id: 'wpm60', name: 'Quick fingers', desc: 'Reach 60 wpm in a test', test: c => c.r.kind !== 'learn' && c.r.wpm >= 60 },
     { id: 'wpm80', name: 'Flow state', desc: 'Reach 80 wpm in a test', test: c => c.r.kind !== 'learn' && c.r.wpm >= 80 },

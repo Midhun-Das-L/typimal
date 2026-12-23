@@ -19,11 +19,12 @@
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="topbar chrome">
-    <a class="brand" href="#learn" aria-label="TypeFast home">
+    <a class="brand" href="#sprint" aria-label="TypeFast home">
       <span class="brand-mark" aria-hidden="true"></span>
       <span class="brand-word">typefast</span>
     </a>
     <nav class="nav" aria-label="Main">
+      <a class="nav-link" href="#sprint" data-view="sprint">1-Minute</a>
       <a class="nav-link" href="#learn" data-view="learn">Learn</a>
       <a class="nav-link" href="#test" data-view="test">Test</a>
       <a class="nav-link" href="#progress" data-view="progress">Progress</a>
@@ -55,8 +56,113 @@
   </header>
 
   <main class="shell" id="main">
+    <!-- ================= 1-MINUTE SPRINT ================= -->
+    <section class="view" id="view-sprint" aria-labelledby="sprintTitle">
+      <div class="sprint-hero chrome">
+        <span class="eyebrow"><span class="pulse"></span>The one-minute test</span>
+        <h1 id="sprintTitle">What kind of typist are you?</h1>
+        <p>Sixty seconds of everyday words. Your speed picks your creature, your accuracy picks its personality.</p>
+      </div>
+
+      <div class="sprint-banner" id="sprintBanner" hidden>
+        <span class="sb-art" id="sbArt"></span>
+        <span id="sbText"></span>
+        <button class="btn small ghost" id="sprintLeave">Race solo</button>
+      </div>
+
+      <div class="sprint-card" id="sprintCard">
+        <div class="sprint-dash">
+          <div class="ring-timer" id="ringTimer">
+            <svg viewBox="0 0 140 140" aria-hidden="true">
+              <circle cx="70" cy="70" r="60" class="rt-bg"/>
+              <circle cx="70" cy="70" r="60" class="rt-fg" id="rtFg" pathLength="100"/>
+            </svg>
+            <div class="rt-center">
+              <b id="spSec">60</b>
+              <span>seconds</span>
+            </div>
+          </div>
+          <div class="meters">
+            <div class="meter" data-m="wpm">
+              <div class="mt-top"><span class="mt-k">words / min</span><b id="mWpm">0</b></div>
+              <div class="mt-bar"><span id="mWpmBar"></span></div>
+            </div>
+            <div class="meter" data-m="cpm">
+              <div class="mt-top"><span class="mt-k">chars / min</span><b id="mCpm">0</b></div>
+              <div class="mt-bar"><span id="mCpmBar"></span></div>
+            </div>
+            <div class="meter" data-m="acc">
+              <div class="mt-top"><span class="mt-k">accuracy</span><b id="mAcc">100<small>%</small></b></div>
+              <div class="mt-bar"><span id="mAccBar"></span></div>
+            </div>
+          </div>
+          <button class="icon-btn" id="sprintRestart" title="Restart (Tab, Enter)" aria-label="Restart the one-minute test">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4.5h-4.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+
+        <div id="sprintEngine"></div>
+
+        <div class="track" id="track" aria-hidden="true">
+          <div class="track-rail"><span class="track-fill" id="trackFill"></span></div>
+          <div class="track-stops" id="trackStops"></div>
+          <div class="track-you" id="trackYou"><span id="trackYouVal">0</span></div>
+        </div>
+        <p class="track-caption chrome" id="trackCaption">Start typing. Creatures wake up as your speed passes them.</p>
+      </div>
+
+      <!-- result reveal -->
+      <div class="sprint-result" id="sprintResult" tabindex="-1" hidden>
+        <div class="sr-stage">
+          <div class="sr-art-wrap">
+            <div class="sr-burst"></div>
+            <div class="sr-art" id="srArt"></div>
+            <span class="sr-new" id="srNew" hidden>New creature!</span>
+          </div>
+          <div class="sr-copy">
+            <span class="eyebrow">You type like</span>
+            <h2 class="sr-title" id="srTitle">a Penguin</h2>
+            <p class="sr-line" id="srLine"></p>
+            <div class="sr-stats">
+              <div><b id="srWpm">0</b><span>wpm</span></div>
+              <div><b id="srCpm">0</b><span>cpm</span></div>
+              <div><b id="srAcc">0%</b><span>accuracy</span></div>
+            </div>
+            <div class="sr-next" id="srNext">
+              <div class="srn-text" id="srNextText"></div>
+              <div class="srn-bar"><span id="srNextBar"></span></div>
+            </div>
+            <div class="sr-race" id="srRace" hidden></div>
+            <p class="res-note" id="srNote" hidden></p>
+          </div>
+        </div>
+
+        <div class="sr-ladder" id="srLadder"></div>
+
+        <div class="res-actions sr-actions">
+          <button class="btn primary" id="srAgain">Try again <span class="kbd-hint"><kbd>tab</kbd><kbd>enter</kbd></span></button>
+          <button class="btn" id="srCard">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Download my card
+          </button>
+          <button class="btn" id="srLink">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Challenge a friend
+          </button>
+          <a class="btn" id="srX" target="_blank" rel="noopener">Share on X</a>
+          <a class="btn" id="srLinkedIn" target="_blank" rel="noopener">LinkedIn</a>
+          <a class="btn ghost" href="#learn">Train with Learn mode →</a>
+        </div>
+      </div>
+
+      <div class="collection chrome" id="collection">
+        <div class="panel-head"><h2>Your creature collection</h2><span class="muted small" id="collMeta"></span></div>
+        <div class="coll-grid" id="collGrid"></div>
+      </div>
+    </section>
+
     <!-- ================= LEARN ================= -->
-    <section class="view" id="view-learn" aria-labelledby="learnTitle">
+    <section class="view" id="view-learn" aria-labelledby="learnTitle" hidden>
       <h1 class="sr-only" id="learnTitle">Adaptive lessons</h1>
 
       <div class="intro chrome" id="learnIntro" hidden>
@@ -181,7 +287,7 @@
       </div>
 
       <!-- results -->
-      <div class="results" id="results" hidden>
+      <div class="results" id="results" tabindex="-1" hidden>
         <div class="challenge-result" id="chResult" hidden></div>
         <div class="res-top">
           <div class="res-big">
@@ -359,6 +465,7 @@
         <div class="panel">
           <h2>Ways to practise</h2>
           <ul class="plain">
+            <li><b>1-Minute</b>: the classic sixty-second test. Your speed picks one of nine typing creatures and your accuracy gives it a personality. Collect them all.</li>
             <li><b>Learn</b>: adaptive lessons with key unlocking and a forecast.</li>
             <li><b>Test</b>: timed, word count, public-domain quotes, real code in JavaScript, Python and SQL, or your own text.</li>
             <li><b>Pace caret</b>: race a ghost at your best, your average or any speed.</li>
@@ -435,6 +542,7 @@
   <script src="js/profile.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/charts.js"></script>
+  <script src="js/creatures.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
 </body>

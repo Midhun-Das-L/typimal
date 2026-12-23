@@ -419,6 +419,7 @@
       const r = {
         date: Date.now(), label: T.label, kind: T.kind, timed: T.timed,
         wpm: Math.round(correctChars() / 5 / min),
+        cpm: Math.round(correctChars() / min),
         raw: Math.round(typedChars / 5 / min),
         acc: T.keys ? Math.round(T.okKeys / T.keys * 1000) / 10 : 0,
         consistency: Math.round(consistencyOf(full.length >= 2 ? full : T.samples.map(s => s.raw))),

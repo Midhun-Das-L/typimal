@@ -561,7 +561,7 @@
       xFmt: x => `${x}s`,
       tip: i => { const s = r.samples[i]; return `${s.t}s<br>wpm ${s.wpm}<br>raw ${s.raw}${s.err ? `<br><span class="t-err">errors ${s.err}</span>` : ''}`; }
     });
-    $('#nextBtn').focus({ preventScroll: true });
+    $('#results').focus({ preventScroll: true });
   }
 
   function playReplay(speed = 1) {
@@ -842,6 +842,7 @@
   function commands() {
     const c = [];
     const add = (group, label, run, keys = '') => c.push({ group, label, run, keys });
+    add('Test', 'One-minute test: which creature are you?', () => { sprintChallenge = null; go('sprint'); newSprint(); });
     ['learn', 'test', 'progress', 'about'].forEach(v => add('Go to', v[0].toUpperCase() + v.slice(1), () => go(v)));
     [15, 30, 60, 120].forEach(n => add('Test', `Time ${n} seconds`, () => { challenge = null; settings.mode = 'time'; settings.time = n; save(); applySettings(); go('test'); newTest(); }));
     [10, 25, 50, 100].forEach(n => add('Test', `Words ${n}`, () => { challenge = null; settings.mode = 'words'; settings.words = n; save(); applySettings(); go('test'); newTest(); }));
@@ -901,9 +902,249 @@
   $('#palette').addEventListener('mousedown', e => { if (e.target.id === 'palette') closePalette(); });
   $('#paletteBtn').addEventListener('click', openPalette);
 
+  /* ===================== 7b. the one-minute test ===================== */
+  let sprintEng = null;
+  let sprintChallenge = null;   // { s: seed, w: wpm, a: acc, c: creature } when racing a friend
+  let sprintRaf = 0;
+  let lastSprint = null;
+  const passed = new Set();
+  const SPRINT_SECONDS = 60;
+
+  function creatureIcon(c, cls = '') {
+    return `<span class="cr-icon ${cls}" style="--cc:${c.color}">${c.svg}</span>`;
+  }
+
+  function buildTrack() {
+    $('#trackStops').innerHTML = TF.CREATURES.map(c => {
+      const left = Math.min(1, c.min / TF.TRACK_MAX) * 100;
+      return `<div class="stop" data-id="${c.id}" style="left:${left}%;--cc:${c.color}" title="${esc(c.name)}: ${c.min}+ wpm">${creatureIcon(c)}<span class="stop-n">${c.min}</span></div>`;
+    }).join('');
+  }
+
+  function renderTrack(wpm, started) {
+    const pct = clamp(wpm / TF.TRACK_MAX, 0, 1) * 100;
+    $('#trackFill').style.width = pct + '%';
+    const you = $('#trackYou');
+    you.style.left = pct + '%';
+    you.classList.toggle('on', started);
+    $('#trackYouVal').textContent = wpm;
+    const here = TF.creatureFor(wpm);
+    you.style.setProperty('--cc', here.color);
+    $$('#trackStops .stop').forEach(s => {
+      const c = TF.CREATURES.find(x => x.id === s.dataset.id);
+      const reached = started && wpm >= c.min && wpm > 0;
+      s.classList.toggle('reached', reached);
+      s.classList.toggle('current', started && c === here && wpm > 0);
+      if (reached && !passed.has(c.id) && c.min > 0) { passed.add(c.id); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
+    });
+    if (started && wpm > 0) {
+      const n = TF.nextCreature(here);
+      $('#trackCaption').innerHTML = n ? `Typing like ${/^[aeiou]/i.test(here.name) ? 'an' : 'a'} <b>${here.name}</b>. ${n.min - wpm} wpm more to wake the <b>${n.name}</b>.` : `<b>Dragon speed.</b> Nothing left to chase.`;
+    }
+  }
+
+  function renderMeters(live) {
+    const cpm = live.wpm * 5;
+    $('#mWpm').textContent = live.wpm;
+    $('#mCpm').textContent = cpm;
+    $('#mAcc').innerHTML = `${live.acc}<small>%</small>`;
+    $('#mWpmBar').style.width = clamp(live.wpm / 140, 0, 1) * 100 + '%';
+    $('#mCpmBar').style.width = clamp(cpm / 700, 0, 1) * 100 + '%';
+    $('#mAccBar').style.width = live.acc + '%';
+    $('#mAccBar').classList.toggle('low', live.acc < 90);
+  }
+
+  function ringLoop() {
+    const t = sprintEng.test;
+    if (!t || !t.started || t.done) return;
+    const el = (performance.now() - t.t0) / 1000;
+    const left = clamp(SPRINT_SECONDS - el, 0, SPRINT_SECONDS);
+    $('#rtFg').style.strokeDashoffset = (100 - left / SPRINT_SECONDS * 100).toFixed(2);
+    $('#spSec').textContent = Math.ceil(left);
+    $('#ringTimer').classList.toggle('hurry', left <= 10);
+    sprintRaf = requestAnimationFrame(ringLoop);
+  }
+
+  function newSprint() {
+    cancelAnimationFrame(sprintRaf);
+    const seed = sprintChallenge ? sprintChallenge.s : TF.newSeed();
+    TF.useSeed(seed);
+    gen = { capNext: true };
+    passed.clear();
+    $('#sprintResult').hidden = true;
+    $('#sprintCard').hidden = false;
+    $('#sprintCard').classList.remove('running');
+    $('#ringTimer').classList.remove('hurry');
+    $('#rtFg').style.strokeDashoffset = '0';
+    $('#spSec').textContent = SPRINT_SECONDS;
+    $('#trackCaption').textContent = sprintChallenge ? 'The ghost caret is your friend. Stay ahead of it.' : 'Start typing. Creatures wake up as your speed passes them.';
+    document.body.classList.remove('typing');
+    sprintEng.load({
+      seed, words: genWords(160, WORDS, false, false, false), timed: SPRINT_SECONDS,
+      label: 'sprint 60', kind: 'sprint', paceWpm: sprintChallenge ? sprintChallenge.w : 0
+    });
+    renderMeters({ wpm: 0, acc: 100 });
+    renderTrack(0, false);
+    renderSprintBanner();
+    renderCollection();
+    sprintEng.focus();
+  }
+
+  function renderSprintBanner() {
+    const b = $('#sprintBanner');
+    b.hidden = !sprintChallenge;
+    if (!sprintChallenge) return;
+    const t = TF.creatureTitle(sprintChallenge.w, sprintChallenge.a);
+    $('#sbArt').innerHTML = creatureIcon(t.c);
+    $('#sbText').innerHTML = `A friend typed like ${t.article} <b>${esc(t.phrase)}</b>: ${sprintChallenge.w} wpm at ${sprintChallenge.a}%. Same words, same minute. Beat them.`;
+  }
+
+  function onSprintFinish(r) {
+    cancelAnimationFrame(sprintRaf);
+    document.body.classList.remove('typing');
+    lastSprint = r;
+    const t = TF.creatureTitle(r.wpm, r.acc);
+    r.creature = r.valid ? t.c.id : null;
+    r.challenge = !!sprintChallenge;
+    if (sprintChallenge) r.challengeWon = r.valid && r.wpm > sprintChallenge.w;
+    const out = r.valid ? P.record(r) : { pb: null, xp: null, unlocked: [], newCreature: false };
+    if (r.valid) afterSession(out);
+    showSprintResult(r, out, t);
+  }
+
+  function showSprintResult(r, out, t) {
+    $('#sprintCard').hidden = true;
+    const box = $('#sprintResult');
+    box.hidden = false;
+    box.style.setProperty('--cc', t.c.color);
+    box.classList.remove('reveal'); void box.offsetWidth; box.classList.add('reveal');
+    $('#srArt').innerHTML = t.c.svg;
+    $('#srNew').hidden = !out.newCreature;
+    $('#srTitle').innerHTML = `${t.article} <em>${esc(t.phrase)}</em>`;
+    $('#srLine').textContent = [t.c.line, t.a.line].filter(Boolean).join(' ');
+    $('#srWpm').textContent = r.wpm;
+    $('#srCpm').textContent = r.cpm;
+    $('#srAcc').textContent = `${Math.round(r.acc)}%`;
+
+    const n = TF.nextCreature(t.c);
+    if (n) {
+      const span = n.min - t.c.min;
+      $('#srNextText').innerHTML = `<b>${n.min - r.wpm} wpm</b> to become ${/^[aeiou]/i.test(n.name) ? 'an' : 'a'} ${n.name}${creatureIcon(n, 'tiny')}`;
+      $('#srNextBar').style.width = clamp((r.wpm - t.c.min) / span, 0, 1) * 100 + '%';
+    } else {
+      $('#srNextText').innerHTML = '<b>Top of the food chain.</b> No creature types faster than a Dragon.';
+      $('#srNextBar').style.width = '100%';
+    }
+
+    const race = $('#srRace');
+    race.hidden = !sprintChallenge;
+    if (sprintChallenge) {
+      race.className = 'sr-race ' + (r.challengeWon ? 'won' : 'lost');
+      race.innerHTML = r.challengeWon ? `<b>You beat your friend</b> by ${r.wpm - sprintChallenge.w} wpm. Send the challenge back.`
+        : r.valid ? `<b>Your friend wins this round</b> by ${sprintChallenge.w - r.wpm} wpm. Same words are waiting: try again.`
+          : '<b>That run did not count.</b> Give it another go.';
+    }
+
+    $('#srNote').hidden = r.valid;
+    if (!r.valid) $('#srNote').textContent = 'This run was too short or too error-filled to count, so it was not saved.';
+
+    const coll = P.meta().creatures || {};
+    $('#srLadder').innerHTML = TF.CREATURES.map(c => `<div class="lad${c === t.c ? ' me' : ''}${coll[c.id] ? ' got' : ''}" style="--cc:${c.color}">${creatureIcon(c)}<span class="lad-n">${esc(c.name)}</span><span class="lad-r">${c.min}${TF.nextCreature(c) ? '–' + (TF.nextCreature(c).min - 1) : '+'}</span></div>`).join('');
+
+    const shareText = `I type like ${t.article} ${t.phrase}: ${r.wpm} WPM, ${Math.round(r.acc)}% accuracy on the TypeFast one-minute test. Think you can beat me?`;
+    const url = sprintLink(r);
+    $('#srX').href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`;
+    $('#srLinkedIn').href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+    ['#srCard', '#srLink', '#srX', '#srLinkedIn'].forEach(s => { $(s).hidden = !r.valid; });
+
+    if (out.newCreature || r.challengeWon) setTimeout(() => TF.confetti(innerWidth * 0.3, innerHeight * 0.4), 350);
+    if (out.pb && !out.pb.first) TF.toast(`New one-minute best: ${r.wpm} wpm (+${r.wpm - out.pb.prev})`, { icon: '⭐' });
+    renderCollection();
+    $('#sprintResult').focus({ preventScroll: true });
+  }
+
+  const sprintLink = r => `${location.origin}${location.pathname}#sprint=${TF.encode({ s: r.spec.seed, w: r.wpm, a: Math.round(r.acc) })}`;
+
+  function renderCollection() {
+    const coll = P.meta().creatures || {};
+    const got = Object.keys(coll).length;
+    $('#collMeta').textContent = `${got} of ${TF.CREATURES.length} discovered`;
+    $('#collGrid').innerHTML = TF.CREATURES.map(c => coll[c.id]
+      ? `<div class="coll got" style="--cc:${c.color}" title="First seen ${TF.fmtDate(coll[c.id])}">${creatureIcon(c)}<b>${esc(c.name)}</b><span>${c.min}+ wpm</span></div>`
+      : `<div class="coll" style="--cc:${c.color}" title="Reach ${c.min} wpm to discover">${creatureIcon(c, 'mystery')}<b>???</b><span>${c.min}+ wpm</span></div>`).join('');
+  }
+
+  /** Draw a shareable 1200×630 result card and download it as a PNG. */
+  async function downloadCard() {
+    const r = lastSprint;
+    if (!r) return;
+    const t = TF.creatureTitle(r.wpm, r.acc);
+    const W = 1200, H = 630;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, t.c.color);
+    grad.addColorStop(1, '#14151a');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.08)';
+    for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(80 + i * 90, 600 - (i % 3) * 30, 30 + (i % 4) * 10, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath(); g.arc(300, 315, 215, 0, Math.PI * 2); g.fill();
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t.c.svg);
+    await img.decode().catch(() => {});
+    g.drawImage(img, 125, 140, 350, 350);
+    const font = getComputedStyle(document.body).fontFamily;
+    g.fillStyle = '#fff';
+    g.font = `500 30px ${font}`;
+    g.fillText('I type like', 580, 190);
+    let size = 76;
+    do { g.font = `700 ${size}px ${font}`; size -= 2; } while (g.measureText(`${t.article} ${t.phrase}`).width > 580 && size > 30);
+    g.fillText(`${t.article} ${t.phrase}`, 580, 270);
+    const stats = [[r.wpm, 'WPM'], [r.cpm, 'CPM'], [`${Math.round(r.acc)}%`, 'ACCURACY']];
+    stats.forEach(([v, k], i) => {
+      const x = 580 + i * 190;
+      g.font = `700 64px ${font}`; g.fillText(String(v), x, 390);
+      g.font = `600 20px ${font}`; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillText(k, x, 425); g.fillStyle = '#fff';
+    });
+    g.font = `500 24px ${font}`;
+    g.fillStyle = 'rgba(255,255,255,.8)';
+    g.fillText('TypeFast · the one-minute typing test', 580, 520);
+    g.font = `400 20px ${font}`;
+    g.fillText(location.host + location.pathname.replace(/index\.html$/, ''), 580, 555);
+    const a = document.createElement('a');
+    a.download = `typefast-${t.c.id}-${r.wpm}wpm.png`;
+    a.href = cv.toDataURL('image/png');
+    a.click();
+  }
+
+  $('#sprintRestart').addEventListener('click', () => newSprint());
+  $('#srAgain').addEventListener('click', () => newSprint());
+  $('#srCard').addEventListener('click', downloadCard);
+  $('#srLink').addEventListener('click', async () => {
+    if (!lastSprint) return;
+    const url = sprintLink(lastSprint);
+    try { await navigator.clipboard.writeText(url); TF.toast('Challenge link copied. Your friend gets the same words.', { icon: '🔗' }); }
+    catch (e) { window.prompt('Copy this challenge link:', url); }
+  });
+  $('#sprintLeave').addEventListener('click', () => { sprintChallenge = null; history.replaceState(null, '', '#sprint'); newSprint(); });
+
+  function loadSprintChallenge(h) {
+    const c = TF.decode(h.slice('sprint='.length));
+    if (!c || c.s == null || !c.w) { TF.toast('That challenge link is broken.'); go('sprint'); return; }
+    sprintChallenge = { s: c.s, w: +c.w, a: +c.a || 0 };
+    view = '';
+    showView('sprint');
+    newSprint();
+  }
+
   /* ===================== 8. routing, shortcuts, boot ===================== */
-  let view = 'learn';
-  const activeEngine = () => view === 'learn' ? learnEng : view === 'test' && $('#results').hidden ? testEng : null;
+  let view = 'sprint';
+  const activeEngine = () => view === 'learn' ? learnEng
+    : view === 'sprint' && $('#sprintResult').hidden ? sprintEng
+      : view === 'test' && $('#results').hidden ? testEng : null;
 
   function go(name) {
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
@@ -911,7 +1152,7 @@
   }
 
   function showView(name) {
-    if (!['learn', 'test', 'progress', 'about'].includes(name)) name = 'learn';
+    if (!['sprint', 'learn', 'test', 'progress', 'about'].includes(name)) name = 'sprint';
     const prev = view;
     view = name;
     document.body.dataset.view = name;
@@ -921,8 +1162,13 @@
     if (prev !== name) {
       if (prev === 'learn' && learnEng.isRunning()) learnEng.abort();
       if (prev === 'test' && testEng.isRunning()) testEng.abort();
+      if (prev === 'sprint' && sprintEng.isRunning()) { sprintEng.abort(); cancelAnimationFrame(sprintRaf); }
     }
-    if (name === 'learn') {
+    if (name === 'sprint') {
+      const t = sprintEng.test;
+      if (!t || (t.done && $('#sprintResult').hidden)) newSprint();
+      else requestAnimationFrame(() => { sprintEng.refresh(); renderCollection(); if ($('#sprintResult').hidden) sprintEng.focus(); });
+    } else if (name === 'learn') {
       $('#learnIntro').hidden = !!settings.introSeen;
       const t = learnEng.test;
       if (!t || t.done) newLesson(); else requestAnimationFrame(() => { learnEng.refresh(); learnEng.focus(); renderLearnPanel(); });
@@ -939,6 +1185,7 @@
   window.addEventListener('hashchange', () => {
     const h = location.hash.slice(1);
     if (h.startsWith('challenge=')) { loadChallenge(h); return; }
+    if (h.startsWith('sprint=')) { loadSprintChallenge(h); return; }
     showView(h);
   });
 
@@ -960,6 +1207,9 @@
     if (view === 'test') {
       if (e.key === 'Tab') { e.preventDefault(); ($('#results').hidden ? $('#restartBtn') : $('#nextBtn')).focus(); return; }
       if (e.key === 'Escape') { e.preventDefault(); newTest(); return; }
+    } else if (view === 'sprint') {
+      if (e.key === 'Tab') { e.preventDefault(); ($('#sprintResult').hidden ? $('#sprintRestart') : $('#srAgain')).focus(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); newSprint(); return; }
     } else if (view === 'learn') {
       if (e.key === 'Escape') { e.preventDefault(); newLesson(); return; }
       if (e.key === 'Tab' && learnEng.isRunning()) { e.preventDefault(); newLesson(); return; }
@@ -985,8 +1235,17 @@
   let rz;
   window.addEventListener('resize', () => {
     clearTimeout(rz);
-    rz = setTimeout(() => { learnEng.refresh(); testEng.refresh(); TF.redrawCharts(); }, 120);
+    rz = setTimeout(() => { learnEng.refresh(); testEng.refresh(); sprintEng.refresh(); TF.redrawCharts(); }, 120);
   });
+
+  sprintEng = TF.createEngine($('#sprintEngine'), {
+    settings: Object.create(settings, { lines: { value: 2 }, blind: { value: false } }),
+    onStart: () => { onStart(); $('#sprintCard').classList.add('running'); sprintRaf = requestAnimationFrame(ringLoop); },
+    moreWords: n => genWords(n, WORDS, false, false, false),
+    onProgress: live => { renderMeters(live); renderTrack(live.wpm, live.started); },
+    onFinish: onSprintFinish
+  });
+  buildTrack();
 
   // engines
   learnEng = TF.createEngine($('#learnEngine'), {
@@ -1001,14 +1260,15 @@
     onFinish: onTestFinish
   });
 
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { learnEng.refresh(); testEng.refresh(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { learnEng.refresh(); testEng.refresh(); sprintEng.refresh(); });
 
   // boot
   applySettings();
   updateHeader();
   const h = location.hash.slice(1);
   if (h.startsWith('challenge=')) loadChallenge(h);
-  else showView(h || 'learn');
+  else if (h.startsWith('sprint=')) loadSprintChallenge(h);
+  else showView(h || 'sprint');
 
-  window.TypeFast = { settings, learn: learnEng, test: testEng, profile: P, go, newTest, newLesson };
+  window.TypeFast = { settings, learn: learnEng, test: testEng, sprint: sprintEng, profile: P, go, newTest, newLesson, newSprint };
 })();

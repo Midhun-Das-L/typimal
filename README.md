@@ -1,6 +1,6 @@
 # TypeFast
 
-**An adaptive typing tutor that learns how you type and teaches you from it.**
+**Find out what kind of typist you are, then get faster with an adaptive tutor that learns how you type.**
 
 TypeFast times every keystroke, finds the keys, fingers and letter pairs that slow you down, and builds your next lesson around them. New letters unlock as you reach your target speed, a coach explains what to work on in plain language, and you can race your own best or a friend.
 
@@ -10,6 +10,7 @@ TypeFast times every keystroke, finds the keys, fingers and letter pairs that sl
 
 | | |
 | --- | --- |
+| **The one-minute test** | Sixty seconds of everyday words with a countdown ring, live WPM / CPM / accuracy meters, and a creature track that wakes up animals as your speed passes them. Your result is one of nine original typing creatures, from Sloth to Dragon, flavoured by accuracy ("a Precise Octopus"). Download a share card, challenge a friend on the same words, and collect all nine. |
 | **Adaptive lessons** | Start with six letters. Each key's speed is tracked as a running average; the slowest key becomes your focus key and appears in about half of the next lesson's words. Every key at target speed unlocks the next letter. |
 | **Pronounceable practice words** | A small letter-level language model, trained on English, generates real-feeling words from only the letters you have unlocked. |
 | **Unlock forecast** | Estimates how many more lessons until your next letter, from your recent improvement rate. |
@@ -65,6 +66,7 @@ js/model.js         letter-level language model and lesson generator
 js/profile.js       key stats, letter pairs, XP, streaks, achievements, coach insights
 js/engine.js        typing engine: rendering, caret, pace caret, timing, replays
 js/charts.js        SVG line chart and practice calendar
+js/creatures.js     the nine typing creatures (original SVG art) and speed bands
 js/sound.js         Web Audio keystroke sounds
 js/app.js           pages, settings, command palette, challenges
 data/words.js       word list
@@ -89,3 +91,19 @@ New words, quotes, code snippets, layouts, themes and features are all welcome. 
 ## License
 
 [MIT](LICENSE)
+
+## Typing creatures
+
+| Creature | Speed |
+| --- | --- |
+| Sloth | under 20 wpm |
+| Tortoise | 20–29 |
+| Penguin | 30–39 |
+| T-Rex | 40–51 |
+| Octopus | 52–64 |
+| Hummingbird | 65–79 |
+| Cheetah | 80–99 |
+| Falcon | 100–119 |
+| Dragon | 120+ |
+
+Accuracy adds a personality: 98% or more is *Precise*, 88–94% is *Wild*, under 88% is *Chaotic*.
