@@ -1,61 +1,216 @@
-# Typimal
+<div align="center">
 
-**Find out what kind of typist you are, then get faster with an adaptive tutor that learns how you type.**
+<img src="docs/images/banner.png" alt="Typimal: What kind of typist are you?" width="100%">
 
-Typimal times every keystroke, finds the keys, fingers and letter pairs that slow you down, and builds your next lesson around them. New letters unlock as you reach your target speed, a coach explains what to work on in plain language, and you can race your own best or a friend.
+<h3>The one-minute typing test that tells you what kind of typist you are,<br>and the adaptive tutor that makes you faster.</h3>
 
-**Live site:** https://midhun-das-l.github.io/typimal/
+<p>
+  <a href="https://midhun-das-l.github.io/typimal/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-typimal-3355e0?style=for-the-badge"></a>
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-0-1f9d63?style=for-the-badge">
+  <img alt="No build step" src="https://img.shields.io/badge/build%20step-none-8a5ad6?style=for-the-badge">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-e0a030?style=for-the-badge"></a>
+</p>
 
-## What makes it different
+<p>
+  <a href="https://midhun-das-l.github.io/typimal/"><b>Try it now</b></a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-how-the-tutor-works">How it works</a> ·
+  <a href="#-run-it-locally">Run locally</a> ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
 
-| | |
-| --- | --- |
-| **The one-minute test** | Sixty seconds of everyday words with a countdown ring, live WPM / CPM / accuracy meters, and a creature track that wakes up animals as your speed passes them. Your result is one of nine original typing creatures, from Sloth to Dragon, flavoured by accuracy ("a Precise Octopus"). Download a share card, challenge a friend on the same words, and collect all nine. |
-| **Adaptive lessons** | Start with six letters. Each key's speed is tracked as a running average; the slowest key becomes your focus key and appears in about half of the next lesson's words. Every key at target speed unlocks the next letter. |
-| **Pronounceable practice words** | A small letter-level language model, trained on English, generates real-feeling words from only the letters you have unlocked. |
-| **Unlock forecast** | Estimates how many more lessons until your next letter, from your recent improvement rate. |
-| **Coach** | Plain-language insights: your slowest finger, keys you mix up (and with what), slowest letter pairs, accuracy-versus-speed advice and trend changes. Each comes with a one-click drill. |
-| **Finger guidance** | On-screen keyboard coloured by finger zone, highlighting the next key and naming the finger to use. QWERTY, Dvorak and Colemak. |
-| **Pace caret** | Race a ghost caret at your personal best, your average, or any speed you choose. |
-| **Challenge links** | Share a link: your friend gets the exact same words (seeded generation) and races a ghost of your score. No accounts or server needed. |
-| **Replays** | Watch any test play back keystroke by keystroke, at 1×, 2× or 4×. |
-| **Code mode** | Type real JavaScript, Python and SQL with Enter for new lines and automatic indentation. |
-| **Progress you can see** | Practice calendar, speed history, keyboard heatmaps for errors and speed, speed by finger, personal bests. |
-| **Motivation** | XP and levels, daily practice goal with a progress ring, day streaks, and 21 achievements. |
+<img src="docs/images/demo.gif" alt="Typing the one-minute test: the countdown ring, live meters and creature track update as you type, then the result reveals 'a Precise Cheetah'" width="88%">
 
-Plus classic tests (time, word count, public-domain quotes, custom text), punctuation and numbers, stop-on-error and blind modes, three caret styles, synthesised keystroke sounds, six themes, a command palette (`Ctrl/⌘ + K`), focus mode, export/import of progress, and a layout that works on phones.
+</div>
 
-Everything is stored in your browser. There are no accounts, no tracking and no server.
+---
 
-## Keyboard shortcuts
+## Contents
 
-| Keys | Action |
-| --- | --- |
-| `Ctrl/⌘` + `K` | Command palette |
-| `Tab` then `Enter` | Restart, or next test from the results screen |
-| `Esc` | New test or lesson |
-| `Backspace` on an empty word | Go back and fix the previous word |
-| `Enter` | New line in code mode |
+- [Why Typimal](#-why-typimal)
+- [Features](#-features)
+  - [The one-minute test](#the-one-minute-test)
+  - [Adaptive Learn mode](#adaptive-learn-mode)
+  - [Coach and progress](#coach-and-progress)
+  - [Tests, code mode and replays](#tests-code-mode-and-replays)
+  - [Make it yours](#make-it-yours)
+- [The nine typing creatures](#-the-nine-typing-creatures)
+- [How the tutor works](#-how-the-tutor-works)
+- [Architecture](#-architecture)
+- [Keyboard shortcuts](#%EF%B8%8F-keyboard-shortcuts)
+- [Run it locally](#-run-it-locally)
+- [Privacy](#-privacy)
+- [Roadmap](#%EF%B8%8F-roadmap)
+- [Contributing](#-contributing)
 
-## How the numbers work
+## ✨ Why Typimal
 
-- **wpm**: characters in correctly typed words plus the space after each, divided by 5, per minute.
-- **raw**: every character typed, divided by 5, per minute.
-- **accuracy**: correct keystrokes over all keystrokes, counted as you type.
-- **consistency**: how even your per-second speed was.
-- **key speed**: time from the previous correct keystroke to this one, shown as the wpm that pace would give.
-- **confidence** (Learn): target time per key divided by your average time, scaled down until a key has at least 15 timed keystrokes. A key is ready at 1.0.
+Most typing sites give you a number and stop there. Typimal does three things they don't:
 
-## Run it locally
+| 🦖 **It's fun to share** | 🧠 **It actually teaches** | 📈 **It explains itself** |
+| --- | --- | --- |
+| Your one-minute result is one of nine original creatures, given a personality by your accuracy: *a Precise Cheetah*, *a Wild Octopus*. Download the card, send a challenge link, collect them all. | Learn mode times every keystroke, builds each lesson around your slowest key, and unlocks new letters only when you're ready. | A coach turns your data into plain sentences: your slowest finger, the keys you swap, the letter pairs holding you back. Each comes with a one-click drill. |
 
-No build step and no dependencies:
+It's plain HTML, CSS and JavaScript: no frameworks, no build step, no accounts, no tracking. It runs from a static host or straight from the file system.
 
-```bash
-python3 -m http.server 8000
-# open http://localhost:8000
+## 🚀 Features
+
+### The one-minute test
+
+Sixty seconds of everyday words. The timer starts on your first keystroke. A countdown ring, live **WPM**, **CPM** and **accuracy** meters, and a **creature track** show your progress: each animal wakes up as your speed passes it.
+
+<p align="center">
+  <img src="docs/images/one-minute-test.png" alt="One-minute test in progress with countdown ring, meters and creature track" width="49%">
+  <img src="docs/images/one-minute-result.png" alt="Result reveal: a Precise Cheetah, 88 wpm, 99% accuracy" width="49%">
+</p>
+
+When time is up, your creature spins in, along with how far you are from the next one, a ladder of all nine, and your collection so far.
+
+- **Accuracy personalities**: 98%+ is *Precise*, 88–94% is *Wild*, under 88% is *Chaotic*.
+- **Share card**: a 1200×630 image, ready for social media, generated in the browser.
+- **Challenge links**: words come from a seeded generator, so a friend gets the *same* words and races a ghost caret at your speed.
+- **Share to X and LinkedIn** with one click.
+
+<p align="center"><img src="docs/images/share-card.png" alt="Downloadable share card: I type like a Precise Cheetah" width="70%"></p>
+
+### Adaptive Learn mode
+
+<img src="docs/images/learn.png" alt="Learn mode: letter progress strip, focus key card, forecast and finger-coloured keyboard" width="100%">
+
+- Starts with six frequent letters: **e n i t r l**.
+- Every keystroke is timed. The slowest key becomes the **focus key** and appears in about half of the next lesson's words.
+- A new letter **unlocks** only when every learned key reaches your target speed (35 wpm by default; you can change it).
+- Practice words come from a **letter-level language model** trained on English, so even six letters produce real-feeling words.
+- A **forecast** estimates how many lessons remain until the next unlock.
+- The **finger-coloured keyboard** highlights the next key and names the finger to use (QWERTY, Dvorak or Colemak).
+
+### Coach and progress
+
+<p align="center">
+  <img src="docs/images/coach.png" alt="Coach insights: slowest finger, key mix-ups, slowest letter pairs" width="49%">
+  <img src="docs/images/progress-dark.png" alt="Progress page in the Aurora theme" width="49%">
+</p>
+
+- **Coach**: spots your slowest finger, the keys you mix up (and with what), your slowest letter pairs, accuracy-versus-speed balance, and recent trends. Every note has a drill button.
+- **Practice calendar**, daily goal ring and **day streaks**.
+- **Keyboard heatmaps** for errors, speed or finger zones, plus **speed by finger** and **slowest letter pairs**.
+- **XP, levels and 24 achievements**, plus personal bests for every test type.
+
+<details>
+<summary><b>See the full Progress page</b></summary>
+<br>
+<img src="docs/images/progress.png" alt="Full Progress page with cards, calendar, coach, speed chart, heatmap, finger bars, pairs, mix-ups, achievements and tables" width="100%">
+</details>
+
+### Tests, code mode and replays
+
+<p align="center">
+  <img src="docs/images/test-results.png" alt="Test results with per-second chart, XP, achievements, a tip and the keystroke replay" width="49%">
+  <img src="docs/images/code-mode.png" alt="SQL code mode with indentation, return markers and the next-key keyboard" width="49%">
+</p>
+
+- **Modes**: timed (15 / 30 / 60 / 120 s), word count, public-domain quotes, your own text, and **code** (JavaScript, Python, SQL) with Enter for new lines and automatic indentation.
+- **Punctuation and numbers** toggles.
+- **Pace caret**: race a ghost at your best, your average, or any speed.
+- **Replays**: watch any run play back keystroke by keystroke at 1×, 2× or 4×.
+- **Results**: a per-second speed chart with error markers, raw speed, consistency, a character breakdown and a tip written for that run.
+
+### Make it yours
+
+<p align="center">
+  <img src="docs/images/settings.png" alt="Settings drawer with theme picker, caret, typing and sound options" width="49%">
+  <img src="docs/images/command-palette.png" alt="Command palette filtering drill commands" width="49%">
+</p>
+
+- **Six themes**: Paper, Dune, Sakura, Ink, Lagoon, Aurora.
+- **Caret**: line, block or underline; smooth or instant.
+- **Stop-on-error** and **blind** modes.
+- **Keystroke sounds** (soft, click, typewriter), generated on the fly with Web Audio.
+- **Command palette** (`Ctrl/⌘ + K`) for everything.
+- **Focus mode** that fades the interface while you type.
+- **Export and import** your progress as JSON.
+- **Mobile-friendly** layout.
+
+<p align="center"><img src="docs/images/mobile.png" alt="Typimal on a phone" width="260"></p>
+
+## 🦁 The nine typing creatures
+
+All artwork is original and drawn as inline SVG for Typimal.
+
+| | Creature | Speed | What it says about you |
+| :---: | --- | --- | --- |
+| <img src="docs/images/creatures/sloth.svg" width="56"> | **Sloth** | under 20 wpm | Unhurried and unbothered. Every key gets your full attention. |
+| <img src="docs/images/creatures/tortoise.svg" width="56"> | **Tortoise** | 20–29 | Slow and steady, and you always finish the race. |
+| <img src="docs/images/creatures/penguin.svg" width="56"> | **Penguin** | 30–39 | A confident waddle across the keys. Right around the average typist. |
+| <img src="docs/images/creatures/trex.svg" width="56"> | **T-Rex** | 40–51 | Big energy, short arms. You hit the keys like you mean it. |
+| <img src="docs/images/creatures/octopus.svg" width="56"> | **Octopus** | 52–64 | Eight arms on the keyboard. Faster than most people. |
+| <img src="docs/images/creatures/hummingbird.svg" width="56"> | **Hummingbird** | 65–79 | Wings a blur. Professional-typist territory. |
+| <img src="docs/images/creatures/cheetah.svg" width="56"> | **Cheetah** | 80–99 | Built for speed. Very few people can keep pace. |
+| <img src="docs/images/creatures/falcon.svg" width="56"> | **Falcon** | 100–119 | Diving at full speed. Top tier. |
+| <img src="docs/images/creatures/dragon.svg" width="56"> | **Dragon** | 120+ | Legendary. Your keyboard may need a fire extinguisher. |
+
+## 🧠 How the tutor works
+
+```mermaid
+flowchart LR
+    A[Type a lesson] --> B[Time every keystroke]
+    B --> C[Update each key's<br/>running average speed]
+    C --> D{Every learned key<br/>at target speed?}
+    D -- no --> E[Pick the slowest key<br/>as the focus key]
+    E --> F[Generate words:<br/>about half contain the focus key]
+    F --> A
+    D -- yes --> G[Unlock the next letter] --> E
 ```
 
-## Project structure
+**Key speed** is the time from the previous correct keystroke to this one, kept as an exponential moving average per key (α = 0.12). It is shown as the wpm that pace would give (12000 ÷ ms).
+
+**Confidence** for a key is `target ms ÷ average ms × min(1, samples ÷ 15)`. A key is ready at 1.0, and the next letter unlocks when every learned key is ready. The **forecast** fits a line to recent lessons' lowest confidence and projects when it reaches 1.0.
+
+**Words** come from a Markov chain with two letters of context, trained on the word list and quotes. Generation is restricted to unlocked letters, so pseudo-words stay pronounceable. Real words that fit the unlocked letters are mixed in once there are enough of them.
+
+**Scoring** follows common typing-test conventions:
+
+| Metric | Definition |
+| --- | --- |
+| **wpm** | characters in correctly typed words, plus the space after each, ÷ 5, per minute |
+| **cpm** | the same correct characters, per minute |
+| **raw** | every character typed, right or wrong, ÷ 5, per minute |
+| **accuracy** | correct keystrokes ÷ all keystrokes, so fixed mistakes still count |
+| **consistency** | 100 × (1 − tanh(cv + cv³/3 + cv⁵/5)), where cv is the coefficient of variation of per-second raw speed |
+
+## 🧩 Architecture
+
+```mermaid
+flowchart TB
+    subgraph data [data/]
+      W[words.js]
+      Q[quotes.js]
+      C[code.js]
+    end
+    subgraph core [js/]
+      U[util.js<br/>seeded RNG, toasts]
+      M[model.js<br/>Markov word generator]
+      L[layouts.js<br/>layouts and fingers]
+      P[profile.js<br/>stats, XP, coach]
+      E[engine.js<br/>typing engine and replays]
+      CH[charts.js]
+      CR[creatures.js]
+      S[sound.js]
+    end
+    APP[app.js<br/>pages, settings, palette, challenges]
+    data --> M
+    U --> M
+    M --> APP
+    L --> APP
+    P --> APP
+    E --> APP
+    CH --> APP
+    CR --> APP
+    S --> APP
+    P <--> LS[(localStorage)]
+```
+
+The typing **engine** knows nothing about pages or storage. Each page (1-Minute, Learn, Test) owns its own engine instance and wires results through callbacks. That keeps new modes cheap to add.
 
 ```
 index.html          page markup
@@ -63,47 +218,77 @@ css/styles.css      themes, layout, motion
 js/util.js          helpers, seeded random numbers, toasts, confetti
 js/layouts.js       keyboard layouts, finger map, keyboard rendering
 js/model.js         letter-level language model and lesson generator
-js/profile.js       key stats, letter pairs, XP, streaks, achievements, coach insights
+js/profile.js       key stats, letter pairs, XP, streaks, achievements, coach
 js/engine.js        typing engine: rendering, caret, pace caret, timing, replays
 js/charts.js        SVG line chart and practice calendar
-js/creatures.js     the nine typing creatures (original SVG art) and speed bands
+js/creatures.js     the nine typing creatures and speed bands
 js/sound.js         Web Audio keystroke sounds
 js/app.js           pages, settings, command palette, challenges
 data/words.js       word list
 data/quotes.js      public-domain quotes
 data/code.js        code snippets for code mode
+docs/images/        README images
 ```
 
-## Deployment
+## ⌨️ Keyboard shortcuts
 
-Pushing to `main` deploys to GitHub Pages through `.github/workflows/pages.yml`.
-
-First-time setup on a new fork:
-
-1. Go to **Settings → Pages** and set **Source** to **GitHub Actions**. There is no save button; the change applies right away.
-2. Start a deploy: open the **Actions** tab, choose **Deploy to GitHub Pages**, and click **Run workflow** (or push any commit). Runs from before step 1 fail and are not retried automatically.
-3. When the run shows a green check, the site is live at `https://<your-username>.github.io/typimal/`.
-
-## Contributing
-
-New words, quotes, code snippets, layouts, themes and features are all welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## License
-
-[MIT](LICENSE)
-
-## Typing creatures
-
-| Creature | Speed |
+| Keys | Action |
 | --- | --- |
-| Sloth | under 20 wpm |
-| Tortoise | 20–29 |
-| Penguin | 30–39 |
-| T-Rex | 40–51 |
-| Octopus | 52–64 |
-| Hummingbird | 65–79 |
-| Cheetah | 80–99 |
-| Falcon | 100–119 |
-| Dragon | 120+ |
+| `Ctrl/⌘` + `K` | Command palette |
+| `Tab` then `Enter` | Restart, or try again from a result |
+| `Esc` | New test or lesson |
+| `Backspace` on an empty word | Go back and fix the previous word |
+| `Enter` | New line in code mode |
 
-Accuracy adds a personality: 98% or more is *Precise*, 88–94% is *Wild*, under 88% is *Chaotic*.
+## 💻 Run it locally
+
+No install, no build:
+
+```bash
+git clone https://github.com/Midhun-Das-L/typimal.git
+cd typimal
+python3 -m http.server 8000     # or any static server
+# open http://localhost:8000
+```
+
+### Deploy your own
+
+Pushing to `main` deploys to GitHub Pages through [`.github/workflows/pages.yml`](.github/workflows/pages.yml). On a new fork:
+
+1. **Settings → Pages**: set **Source** to **GitHub Actions**.
+2. **Actions → Deploy to GitHub Pages → Run workflow** (or push a commit).
+3. The site goes live at `https://<your-username>.github.io/typimal/`.
+
+Any static host works too (Netlify, Vercel, Cloudflare Pages): just serve the repository root.
+
+## 🔒 Privacy
+
+Everything lives in your browser's `localStorage`: tests, lessons, key statistics, XP and settings. There is no server, no account, no analytics and no cookies. Use **Settings → Your data** to export, import or erase it.
+
+## 🗺️ Roadmap
+
+- [x] Adaptive lessons with key unlocking and a forecast
+- [x] Coach insights with one-click drills
+- [x] One-minute test with typing creatures and share cards
+- [x] Seeded challenge links and pace-caret racing
+- [x] Code mode (JavaScript, Python, SQL)
+- [ ] Separate, indexable pages for each mode (SEO)
+- [ ] More languages and word lists
+- [ ] AZERTY, Workman and other layouts
+- [ ] Number and symbol lessons
+- [ ] Live multiplayer races
+- [ ] Installable app (PWA) with offline support
+
+## 🤝 Contributing
+
+Words, quotes, code snippets, layouts, themes, achievements and features are all welcome. Each lives in its own small file. See [CONTRIBUTING.md](CONTRIBUTING.md) for where things go and how to test.
+
+## 🙏 Acknowledgements
+
+Inspired by the adaptive approach of [keybr](https://github.com/aradzie/keybr.com), the minimalism of Monkeytype, and the fun of personality-style typing results. All code, creatures and artwork here are original. Quotes are from public-domain works.
+
+## 📄 License
+
+[MIT](LICENSE) © Midhun Das L
+
+<sub>Screenshots use a demo profile so that the charts and heatmaps have data to show.</sub>

@@ -1061,6 +1061,7 @@
     if (out.pb && !out.pb.first) TF.toast(`New one-minute best: ${r.wpm} wpm (+${r.wpm - out.pb.prev})`, { icon: '⭐' });
     renderCollection();
     $('#sprintResult').focus({ preventScroll: true });
+    window.scrollTo({ top: Math.max(0, box.getBoundingClientRect().top + window.scrollY - 90), behavior: TF.reducedMotion() ? 'auto' : 'smooth' });
   }
 
   const sprintLink = r => `${location.origin}${location.pathname}#sprint=${TF.encode({ s: r.spec.seed, w: r.wpm, a: Math.round(r.acc) })}`;
@@ -1214,6 +1215,8 @@
       if (e.key === 'Escape') { e.preventDefault(); newLesson(); return; }
       if (e.key === 'Tab' && learnEng.isRunning()) { e.preventDefault(); newLesson(); return; }
     }
+    const onResults = (view === 'sprint' && !$('#sprintResult').hidden) || (view === 'test' && !$('#results').hidden);
+    if (onResults && e.key === ' ' && !(e.target.matches && e.target.matches('button, a, input, textarea'))) { e.preventDefault(); return; }
     const eng = activeEngine();
     if (!eng) return;
     const t = e.target;
