@@ -280,12 +280,12 @@
 
   /* ---------- data ---------- */
   P.exportAll = () => {
-    const o = { app: 'typefast', version: 2, exported: new Date().toISOString() };
+    const o = { app: 'typimal', version: 2, exported: new Date().toISOString() };
     Object.entries(K).forEach(([n, k]) => { o[n] = S.get(k, null); });
     return o;
   };
   P.importAll = o => {
-    if (!o || o.app !== 'typefast') throw new Error('Not a TypeFast export');
+    if (!o || !['typimal', 'typefast'].includes(o.app)) throw new Error('Not a Typimal export');
     Object.entries(K).forEach(([n, k]) => { if (o[n] != null) S.set(k, o[n]); });
   };
   P.resetAll = () => Object.values(K).forEach(k => S.del(k));

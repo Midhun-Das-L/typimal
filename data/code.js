@@ -1,5 +1,5 @@
 /*
- * Code snippets for code mode. Original snippets written for TypeFast.
+ * Code snippets for code mode. Original snippets written for Typimal.
  * Indent with spaces; indentation is shown but skipped while typing,
  * the way an editor auto-indents. Keep lines under ~60 characters.
  */

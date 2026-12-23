@@ -1,6 +1,6 @@
-# Contributing to TypeFast
+# Contributing to Typimal
 
-Thanks for helping out. TypeFast is plain HTML, CSS and JavaScript, so you can work on it with nothing more than a browser and an editor.
+Thanks for helping out. Typimal is plain HTML, CSS and JavaScript, so you can work on it with nothing more than a browser and an editor.
 
 ## Getting started
 

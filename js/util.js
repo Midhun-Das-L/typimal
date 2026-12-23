@@ -1,4 +1,4 @@
-/* TypeFast — shared helpers. Everything hangs off window.TF. */
+/* Typimal — shared helpers. Everything hangs off window.TF. */
 (() => {
   'use strict';
   const TF = window.TF = window.TF || {};

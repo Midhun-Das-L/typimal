@@ -1,5 +1,5 @@
 /*
- * TypeFast typing engine.
+ * Typimal typing engine.
  *
  * One engine instance owns one typing surface (Learn and Test each have their own).
  * It renders words, moves the caret, records every keystroke with its timing,

@@ -1,10 +1,10 @@
-# TypeFast
+# Typimal
 
 **Find out what kind of typist you are, then get faster with an adaptive tutor that learns how you type.**
 
-TypeFast times every keystroke, finds the keys, fingers and letter pairs that slow you down, and builds your next lesson around them. New letters unlock as you reach your target speed, a coach explains what to work on in plain language, and you can race your own best or a friend.
+Typimal times every keystroke, finds the keys, fingers and letter pairs that slow you down, and builds your next lesson around them. New letters unlock as you reach your target speed, a coach explains what to work on in plain language, and you can race your own best or a friend.
 
-**Live site:** https://midhun-das-l.github.io/typefast/
+**Live site:** https://midhun-das-l.github.io/typimal/
 
 ## What makes it different
 
@@ -82,7 +82,7 @@ First-time setup on a new fork:
 
 1. Go to **Settings → Pages** and set **Source** to **GitHub Actions**. There is no save button; the change applies right away.
 2. Start a deploy: open the **Actions** tab, choose **Deploy to GitHub Pages**, and click **Run workflow** (or push any commit). Runs from before step 1 fail and are not retried automatically.
-3. When the run shows a green check, the site is live at `https://<your-username>.github.io/typefast/`.
+3. When the run shows a green check, the site is live at `https://<your-username>.github.io/typimal/`.
 
 ## Contributing
 

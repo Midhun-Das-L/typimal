@@ -1,5 +1,5 @@
 /*
- * TypeFast — app wiring.
+ * Typimal — app wiring.
  *   1. settings          5. results
  *   2. header & live     6. progress page
  *   3. learn mode        7. settings drawer & command palette
@@ -799,7 +799,7 @@
       const blob = new Blob([JSON.stringify(P.exportAll(), null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `typefast-progress-${TF.dayKey()}.json`;
+      a.download = `typimal-progress-${TF.dayKey()}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     } else if (act === 'import') {
@@ -817,7 +817,7 @@
     const f = e.target.files[0];
     if (!f) return;
     try { P.importAll(JSON.parse(await f.text())); TF.toast('Progress imported'); updateHeader(); renderLearnPanel(); if (view === 'progress') renderProgress(); }
-    catch (err) { TF.toast('That file is not a TypeFast export.'); }
+    catch (err) { TF.toast('That file is not a Typimal export.'); }
     e.target.value = '';
   });
 
@@ -1051,7 +1051,7 @@
     const coll = P.meta().creatures || {};
     $('#srLadder').innerHTML = TF.CREATURES.map(c => `<div class="lad${c === t.c ? ' me' : ''}${coll[c.id] ? ' got' : ''}" style="--cc:${c.color}">${creatureIcon(c)}<span class="lad-n">${esc(c.name)}</span><span class="lad-r">${c.min}${TF.nextCreature(c) ? '–' + (TF.nextCreature(c).min - 1) : '+'}</span></div>`).join('');
 
-    const shareText = `I type like ${t.article} ${t.phrase}: ${r.wpm} WPM, ${Math.round(r.acc)}% accuracy on the TypeFast one-minute test. Think you can beat me?`;
+    const shareText = `I type like ${t.article} ${t.phrase}: ${r.wpm} WPM, ${Math.round(r.acc)}% accuracy on the Typimal one-minute test. Think you can beat me?`;
     const url = sprintLink(r);
     $('#srX').href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(url)}`;
     $('#srLinkedIn').href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
@@ -1111,11 +1111,11 @@
     });
     g.font = `500 24px ${font}`;
     g.fillStyle = 'rgba(255,255,255,.8)';
-    g.fillText('TypeFast · the one-minute typing test', 580, 520);
+    g.fillText('Typimal · the one-minute typing test', 580, 520);
     g.font = `400 20px ${font}`;
     g.fillText(location.host + location.pathname.replace(/index\.html$/, ''), 580, 555);
     const a = document.createElement('a');
-    a.download = `typefast-${t.c.id}-${r.wpm}wpm.png`;
+    a.download = `typimal-${t.c.id}-${r.wpm}wpm.png`;
     a.href = cv.toDataURL('image/png');
     a.click();
   }
@@ -1270,5 +1270,5 @@
   else if (h.startsWith('sprint=')) loadSprintChallenge(h);
   else showView(h || 'sprint');
 
-  window.TypeFast = { settings, learn: learnEng, test: testEng, sprint: sprintEng, profile: P, go, newTest, newLesson, newSprint };
+  window.Typimal = window.TypeFast = { settings, learn: learnEng, test: testEng, sprint: sprintEng, profile: P, go, newTest, newLesson, newSprint };
 })();

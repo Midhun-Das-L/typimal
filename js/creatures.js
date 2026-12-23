@@ -1,5 +1,5 @@
 /*
- * Typing creatures for the one-minute test. Original artwork drawn for TypeFast.
+ * Typing creatures for the one-minute test. Original artwork drawn for Typimal.
  * Each creature covers a speed band; accuracy adds an adjective ("a Precise Octopus").
  * All SVGs share a 160×160 canvas so they can be swapped and scaled freely.
  */
