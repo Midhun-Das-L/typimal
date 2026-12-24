@@ -1,0 +1,43 @@
+name: Bug report
+description: Something in Typimal doesn't work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report this. The more precise the steps, the faster it gets fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the 1-Minute page
+        2. Type ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app?
+      options: [1-Minute test, Learn, Test, Progress, Settings, Command palette, Challenge links, Other]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser, device and keyboard layout
+      placeholder: Chrome 131 on Windows 11, QWERTY
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, recording or console errors
+      description: Optional, but very helpful. Open the browser console (F12) and paste any red errors.

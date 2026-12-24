@@ -34,11 +34,13 @@
 
   TF.createEngine = (host, opts) => {
     const S = opts.settings;
+    const SC = TF.scoring;
     host.classList.add('engine');
     host.innerHTML = `
       <div class="words-wrap is-unfocused">
-        <input class="ghost-input" type="text" aria-label="Type the words shown"
-               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input class="ghost-input" type="text" aria-label="Typing area. Type the text shown, starting with your first keystroke."
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next">
+        <p class="sr-only engine-text"></p>
         <div class="words" aria-hidden="true">
           <div class="words-inner">
             <div class="caret pace" hidden></div>
@@ -55,8 +57,11 @@
       wrap: host.querySelector('.words-wrap'), input: host.querySelector('.ghost-input'),
       box: host.querySelector('.words'), inner: host.querySelector('.words-inner'),
       list: host.querySelector('.word-list'), caret: host.querySelector('.caret.main'),
-      pace: host.querySelector('.caret.pace')
+      pace: host.querySelector('.caret.pace'), text: host.querySelector('.engine-text')
     };
+    const uid = 'eng' + Math.random().toString(36).slice(2, 8);
+    el.text.id = uid + '-text';
+    el.input.setAttribute('aria-describedby', el.text.id);
 
     let T = null, timer = null, raf = 0, lineH = 0;
 
@@ -70,9 +75,11 @@
         keys: 0, okKeys: 0, secKeys: 0, secErr: 0, samples: [],
         keyStats: {}, timings: {}, bigrams: {}, confusions: {},
         lastKeyAt: 0, lastOk: false, lastChar: '', frames: [],
-        paceRate: spec.paceWpm ? spec.paceWpm * 5 / 60000 : 0, starts: []
+        paceRate: spec.paceWpm ? spec.paceWpm * 5 / 60000 : 0, starts: [],
+        ccIdx: -1, ccSum: 0, perf: []
       };
       el.input.value = '';
+      el.text.textContent = 'Text to type: ' + T.words.filter(w => w !== NL).slice(0, 60).join(' ');
       applyClasses();
       render();
       computeStarts();
@@ -259,6 +266,11 @@
     }
 
     function onInput() {
+      const t0 = performance.now();
+      try { handleInput(); } finally { if (T && T.perf.length < 2000) T.perf.push(performance.now() - t0); }
+    }
+
+    function handleInput() {
       if (!T || T.done) { el.input.value = ''; return; }
       const now = performance.now();
       let v = el.input.value;
@@ -334,6 +346,7 @@
           const old = T.idx;
           T.typed.length = p + 1;
           T.idx = p;
+          T.ccIdx = -1;
           if (e.ctrlKey || e.altKey || e.metaKey) T.typed[p] = '';
           el.input.value = T.typed[p];
           for (let i = p; i <= old; i++) renderWord(i);
@@ -351,18 +364,22 @@
       }
     }
 
+    // committed words only change when the word index changes, so cache their total
     function correctChars() {
-      let c = 0;
-      for (let i = 0; i < T.idx; i++) if (T.words[i] !== NL && T.typed[i] === T.words[i]) c += T.words[i].length + 1;
-      const cur = T.typed[T.idx] || '', w = T.words[T.idx] || '';
-      if (cur && w.startsWith(cur)) c += cur.length;
-      return c;
+      if (T.ccIdx !== T.idx) { T.ccSum = SC.committedCorrect(T.words, T.typed, T.idx); T.ccIdx = T.idx; }
+      return T.ccSum + SC.currentCorrect(T.words, T.typed, T.idx);
     }
 
     const realCount = n => { let c = 0; for (let i = 0; i < n && i < T.words.length; i++) if (T.words[i] !== NL) c++; return c; };
 
+    let progressQueued = false;
     function emitProgress() {
-      if (!opts.onProgress || !T) return;
+      if (!opts.onProgress || !T || progressQueued) return;
+      progressQueued = true;
+      requestAnimationFrame(() => { progressQueued = false; sendProgress(); });
+    }
+    function sendProgress() {
+      if (!T) return;
       const min = T.started ? (performance.now() - T.t0) / 60000 : 0;
       opts.onProgress({
         started: T.started, timed: T.timed,
@@ -382,13 +399,6 @@
       return null;
     }
 
-    function consistencyOf(raws) {
-      if (raws.length < 2) return 100;
-      const m = TF.mean(raws);
-      if (!m) return 0;
-      const cv = Math.sqrt(TF.mean(raws.map(r => (r - m) ** 2))) / m;
-      return TF.clamp(100 * (1 - Math.tanh(cv + cv ** 3 / 3 + cv ** 5 / 5)), 0, 100);
-    }
 
     function finish() {
       if (T.done) return;
@@ -401,33 +411,22 @@
       if (!T.timed && rem > 0.3) {
         T.samples.push({ t: +elapsed.toFixed(1), wpm: Math.round(correctChars() / 5 / min), raw: Math.round(T.secKeys * 12 / rem), err: T.secErr });
       }
-      let correct = 0, incorrect = 0, extra = 0, missed = 0, typedChars = 0;
-      const last = Math.min(T.idx, T.words.length - 1);
-      for (let i = 0; i <= last; i++) {
-        const w = T.words[i];
-        if (w === NL) continue;
-        const t = T.typed[i] || '';
-        typedChars += t.length + (i < T.idx ? 1 : 0);
-        for (let j = 0; j < Math.max(w.length, t.length); j++) {
-          if (j < w.length) {
-            if (j < t.length) t[j] === w[j] ? correct++ : incorrect++;
-            else if (i < T.idx) missed++;
-          } else extra++;
-        }
-      }
+      T.ccIdx = -1;
+      const { correct, incorrect, extra, missed, typedChars } = SC.charCounts(T.words, T.typed, T.idx);
+      const cc = correctChars();
       const full = T.samples.filter(s => Number.isInteger(s.t)).map(s => s.raw);
       const r = {
         date: Date.now(), label: T.label, kind: T.kind, timed: T.timed,
-        wpm: Math.round(correctChars() / 5 / min),
-        cpm: Math.round(correctChars() / min),
-        raw: Math.round(typedChars / 5 / min),
-        acc: T.keys ? Math.round(T.okKeys / T.keys * 1000) / 10 : 0,
-        consistency: Math.round(consistencyOf(full.length >= 2 ? full : T.samples.map(s => s.raw))),
+        wpm: SC.wpm(cc, elapsed),
+        cpm: SC.cpm(cc, elapsed),
+        raw: SC.wpm(typedChars, elapsed),
+        acc: SC.accuracy(T.okKeys, T.keys),
+        consistency: Math.round(SC.consistency(full.length >= 2 ? full : T.samples.map(s => s.raw))),
         time: Math.round(elapsed * 10) / 10,
         chars: [correct, incorrect, extra, missed],
         samples: T.samples, keyStats: T.keyStats, timings: T.timings, bigrams: T.bigrams, confusions: T.confusions,
         frames: T.frames, words: T.words.slice(0, Math.min(T.words.length, T.idx + 1)), indent: T.indent,
-        spec: T.spec, keys: T.keys
+        spec: T.spec, keys: T.keys, perf: T.perf
       };
       r.valid = elapsed >= 2 && T.keys >= 5 && r.acc >= 40;
       opts.onFinish && opts.onFinish(r);
@@ -437,7 +436,11 @@
     el.input.addEventListener('input', onInput);
     el.input.addEventListener('keydown', onKeydown);
     el.input.addEventListener('paste', e => e.preventDefault());
-    el.input.addEventListener('focus', () => el.wrap.classList.remove('is-unfocused'));
+    el.input.addEventListener('focus', () => {
+      el.wrap.classList.remove('is-unfocused');
+      // on touch devices the on-screen keyboard can cover the text, so keep it in view
+      if (window.matchMedia && matchMedia('(pointer: coarse)').matches) setTimeout(() => el.wrap.scrollIntoView({ block: 'center', behavior: 'smooth' }), 250);
+    });
     el.input.addEventListener('blur', () => el.wrap.classList.add('is-unfocused'));
     el.wrap.addEventListener('mousedown', e => { e.preventDefault(); api.focus(); });
 

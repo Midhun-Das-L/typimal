@@ -1,4 +1,4 @@
-o<div align="center">
+<div align="center">
 
 <img src="docs/images/banner.png" alt="Typimal: What kind of typist are you?" width="100%">
 
@@ -6,7 +6,9 @@ o<div align="center">
 
 <p>
   <a href="https://midhun-das-l.github.io/typimal/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-typimal-3355e0?style=for-the-badge"></a>
-  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-0-1f9d63?style=for-the-badge">
+  <a href="https://github.com/Midhun-Das-L/typimal/actions/workflows/ci.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/Midhun-Das-L/typimal/ci.yml?branch=main&label=tests&style=for-the-badge"></a>
+  <a href="https://github.com/Midhun-Das-L/typimal/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Midhun-Das-L/typimal?style=for-the-badge&color=d6457a"></a>
+  <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime%20dependencies-0-1f9d63?style=for-the-badge">
   <img alt="No build step" src="https://img.shields.io/badge/build%20step-none-8a5ad6?style=for-the-badge">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-e0a030?style=for-the-badge"></a>
 </p>
@@ -39,8 +41,9 @@ o<div align="center">
 - [Architecture](#-architecture)
 - [Keyboard shortcuts](#%EF%B8%8F-keyboard-shortcuts)
 - [Run it locally](#-run-it-locally)
+- [Testing and quality](#-testing-and-quality)
 - [Privacy](#-privacy)
-- [Roadmap](#%EF%B8%8F-roadmap)
+- [Project status and roadmap](#%EF%B8%8F-project-status-and-roadmap)
 - [Contributing](#-contributing)
 
 ## ✨ Why Typimal
@@ -51,7 +54,7 @@ Most typing sites give you a number and stop there. Typimal does three things th
 | --- | --- | --- |
 | Your one-minute result is one of nine original creatures, given a personality by your accuracy: *a Precise Cheetah*, *a Wild Octopus*. Download the card, send a challenge link, collect them all. | Learn mode times every keystroke, builds each lesson around your slowest key, and unlocks new letters only when you're ready. | A coach turns your data into plain sentences: your slowest finger, the keys you swap, the letter pairs holding you back. Each comes with a one-click drill. |
 
-It's plain HTML, CSS and JavaScript: no frameworks, no build step, no accounts, no tracking. It runs from a static host or straight from the file system.
+It's plain HTML, CSS and JavaScript: no frameworks, no runtime dependencies, no build step, no accounts, no tracking. It's covered by 60+ automated tests and meets WCAG AA contrast in every theme.
 
 ## 🚀 Features
 
@@ -129,6 +132,7 @@ When time is up, your creature spins in, along with how far you are from the nex
 - **Command palette** (`Ctrl/⌘ + K`) for everything.
 - **Focus mode** that fades the interface while you type.
 - **Export and import** your progress as JSON.
+- **High-contrast text** and **Reduce motion** options, full keyboard navigation, and screen-reader announcements for results.
 - **Mobile-friendly** layout.
 
 <p align="center"><img src="docs/images/mobile.png" alt="Typimal on a phone" width="260"></p>
@@ -215,7 +219,9 @@ The typing **engine** knows nothing about pages or storage. Each page (1-Minute,
 ```
 index.html          page markup
 css/styles.css      themes, layout, motion
-js/util.js          helpers, seeded random numbers, toasts, confetti
+js/util.js          helpers, seeded random numbers, toasts, confetti, announcements
+js/storage.js       schema versions, migrations, validation, recovery, backups
+js/scoring.js       pure scoring functions (wpm, accuracy, consistency)
 js/layouts.js       keyboard layouts, finger map, keyboard rendering
 js/model.js         letter-level language model and lesson generator
 js/profile.js       key stats, letter pairs, XP, streaks, achievements, coach
@@ -228,6 +234,8 @@ data/words.js       word list
 data/quotes.js      public-domain quotes
 data/code.js        code snippets for code mode
 docs/images/        README images
+tests/unit/         Node unit tests (node:test, no dependencies)
+tests/e2e/          Playwright browser tests
 ```
 
 ## ⌨️ Keyboard shortcuts
@@ -261,27 +269,65 @@ Pushing to `main` deploys to GitHub Pages through [`.github/workflows/pages.yml`
 
 Any static host works too (Netlify, Vercel, Cloudflare Pages): just serve the repository root.
 
+## 🧪 Testing and quality
+
+```bash
+npm install                      # test tools only; the site itself has no dependencies
+npx playwright install chromium
+npm test                         # unit tests, about 1 second
+npm run test:e2e                 # browser tests, about 1 minute
+```
+
+| Suite | Covers |
+| --- | --- |
+| **Unit** (`tests/unit/`, 38 tests) | WPM, CPM, accuracy and consistency maths · key-speed moving average · letter unlocking · seeded word generation · challenge-link reproducibility across sessions · schema migrations from older versions · recovery from damaged data · import validation · export/import round trips · backup and restore · WCAG contrast for all six themes |
+| **Browser** (`tests/e2e/`, 24 tests) | A full one-minute test to a creature result · a friend's challenge link getting identical words · word, code and stop-on-error modes · Learn unlocking a letter · damaged-data recovery and import/export in a real browser · axe accessibility scans of every page · keyboard-only palette and settings · phone layouts · keystroke handling speed (mean under 1 ms) |
+
+Both suites run in GitHub Actions on every push and pull request, and the site deploys only when the unit tests pass. Tagging a version publishes a [release](https://github.com/Midhun-Das-L/typimal/releases) with notes from the [changelog](CHANGELOG.md).
+
+### Your data is safe across versions
+
+Saved progress carries a schema version. Older data is migrated automatically. Damaged entries are reset without breaking the app, and the original text is kept aside. Every import and reset takes a backup first, which **Settings → Your data → Restore** brings back.
+
 ## 🔒 Privacy
 
 Everything lives in your browser's `localStorage`: tests, lessons, key statistics, XP and settings. There is no server, no account, no analytics and no cookies. Use **Settings → Your data** to export, import or erase it.
 
-## 🗺️ Roadmap
+## 🗺️ Project status and roadmap
 
-- [x] Adaptive lessons with key unlocking and a forecast
-- [x] Coach insights with one-click drills
-- [x] One-minute test with typing creatures and share cards
-- [x] Seeded challenge links and pace-caret racing
-- [x] Code mode (JavaScript, Python, SQL)
-- [ ] Separate, indexable pages for each mode (SEO)
-- [ ] More languages and word lists
-- [ ] AZERTY, Workman and other layouts
-- [ ] Number and symbol lessons
-- [ ] Live multiplayer races
-- [ ] Installable app (PWA) with offline support
+**Status: stable.** Everything under *Shipped* is live on the site and covered by tests. See the [changelog](CHANGELOG.md) for what changed in each release.
+
+### ✅ Shipped
+
+| Feature | Since |
+| --- | --- |
+| Timed, word, quote and custom tests with live stats and results | v1.0 |
+| Adaptive Learn mode with key unlocking and a forecast | v2.0 |
+| Coach insights, heatmaps, finger speeds and one-click drills | v2.0 |
+| Pace caret, keystroke replays, seeded challenge links | v2.0 |
+| Code mode (JavaScript, Python, SQL) | v2.0 |
+| The one-minute test, nine typing creatures, share cards and collection | v2.1 |
+| Automated unit and browser tests, CI, versioned releases | v2.3 |
+| Schema versioning, migrations, import validation, recovery, backups | v2.3 |
+| WCAG AA contrast, high-contrast and reduce-motion settings, keyboard and screen-reader support | v2.3 |
+
+### 🚧 In progress
+
+- Separate, indexable pages for each mode (`/one-minute-typing-test/`, `/sql-typing-test/`, …) to improve search visibility
+
+### 🧭 Planned
+
+- More languages and word lists
+- AZERTY, Workman and other layouts
+- Number and symbol lessons
+- Installable app (PWA) with offline support
+- Live multiplayer races
+
+Have an idea? [Open a feature request](https://github.com/Midhun-Das-L/typimal/issues/new?template=feature_request.yml).
 
 ## 🤝 Contributing
 
-Words, quotes, code snippets, layouts, themes, achievements and features are all welcome. Each lives in its own small file. See [CONTRIBUTING.md](CONTRIBUTING.md) for where things go and how to test.
+Words, quotes, code snippets, layouts, themes, achievements and features are all welcome. Each lives in its own small file. [CONTRIBUTING.md](CONTRIBUTING.md) explains where things go, how to run the tests, and how releases work. Issues labelled **good first issue** are a good place to start, and the issue forms make reporting a bug or proposing content quick.
 
 
 ## 📄 License

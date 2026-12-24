@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const TF = window.TF = window.TF || {};
+  TF.VERSION = '2.3.0';
 
   TF.$ = (s, r = document) => r.querySelector(s);
   TF.$$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -81,7 +82,16 @@
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, opts.ms || 2600);
   };
 
-  TF.reducedMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  TF.reducedMotion = () => document.documentElement.classList.contains('reduce-motion') ||
+    !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // polite screen-reader announcements
+  TF.announce = msg => {
+    const n = TF.$('#srStatus');
+    if (!n) return;
+    n.textContent = '';
+    setTimeout(() => { n.textContent = msg; }, 50);
+  };
 
   // celebratory burst for unlocks and personal bests
   TF.confetti = (x = innerWidth / 2, y = innerHeight / 3) => {

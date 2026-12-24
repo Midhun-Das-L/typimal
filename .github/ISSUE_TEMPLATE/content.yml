@@ -1,0 +1,27 @@
+name: Add words, quotes, code or a layout
+description: Propose new practice content.
+labels: [content, good first issue]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What are you adding?
+      options: [Words, Quotes, Code snippets, Keyboard layout, Language word list, Theme]
+    validations:
+      required: true
+  - type: textarea
+    id: content
+    attributes:
+      label: The content
+      description: For quotes, include the author, work and year. Only public-domain text (generally published before 1929) can be accepted. Code snippets must be your own.
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Checks
+      options:
+        - label: Quotes are public domain, and code snippets are my own work
+          required: true
+        - label: Plain ASCII punctuation (straight quotes, no em dashes) so every keyboard can type it
+          required: true

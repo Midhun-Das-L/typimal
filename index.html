@@ -180,7 +180,7 @@
         <button class="btn primary" id="introGo">Got it, let's type</button>
       </div>
 
-      <div class="key-strip chrome" id="keyStrip" role="list" aria-label="Letters and their progress"></div>
+      <div class="key-strip chrome" id="keyStrip" role="group" aria-label="Letters and how ready each one is"></div>
 
       <div class="learn-metrics chrome">
         <div class="lm">
@@ -501,7 +501,8 @@
   <footer class="footer chrome">
     <span>typimal</span><span class="dot"></span>
     <a href="https://github.com/Midhun-Das-L/typimal">source</a><span class="dot"></span>
-    <a href="https://github.com/Midhun-Das-L/typimal/blob/main/CONTRIBUTING.md">contribute</a>
+    <a href="https://github.com/Midhun-Das-L/typimal/blob/main/CONTRIBUTING.md">contribute</a><span class="dot"></span>
+    <a class="app-version" href="https://github.com/Midhun-Das-L/typimal/blob/main/CHANGELOG.md">v2.3.0</a>
   </footer>
 
   <!-- settings drawer -->
@@ -519,7 +520,7 @@
   <!-- command palette -->
   <div class="palette" id="palette" hidden>
     <div class="palette-box" role="dialog" aria-label="Command palette">
-      <input id="paletteInput" type="text" placeholder="Type a command: mode, theme, drill, settings..." autocomplete="off" spellcheck="false">
+      <input id="paletteInput" type="text" role="combobox" aria-expanded="false" aria-controls="paletteList" aria-autocomplete="list" aria-label="Search commands" placeholder="Type a command: mode, theme, drill, settings..." autocomplete="off" spellcheck="false">
       <ul id="paletteList" role="listbox"></ul>
       <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>enter</kbd> run</span><span><kbd>esc</kbd> close</span></div>
     </div>
@@ -539,15 +540,18 @@
 
   <input type="file" id="importFile" accept="application/json,.json" hidden>
   <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
   <script src="data/words.js"></script>
   <script src="data/quotes.js"></script>
   <script src="data/code.js"></script>
   <script src="js/util.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/layouts.js"></script>
   <script src="js/model.js"></script>
   <script src="js/profile.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/scoring.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/creatures.js"></script>
   <script src="js/engine.js"></script>

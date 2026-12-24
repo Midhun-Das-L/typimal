@@ -165,10 +165,24 @@
   };
 
   /* ---------- learn helpers ---------- */
+  P.MIN_SAMPLES = 15;
   P.confidence = (k, targetMs, keys = P.keys()) => {
     const a = keys[k];
     if (!a || !a.n || !a.ms) return 0;
-    return (targetMs / a.ms) * Math.min(1, a.n / 15);
+    return (targetMs / a.ms) * Math.min(1, a.n / P.MIN_SAMPLES);
+  };
+
+  /**
+   * The unlock rule: once every learned letter is at confidence 1 or more,
+   * the next letter in TF.LEARN_ORDER unlocks. Pure, so it can be tested.
+   */
+  P.learnStep = (count, keys, targetMs) => {
+    const n = Math.min(26, Math.max(6, count));
+    const letters = TF.LEARN_ORDER.slice(0, n);
+    const confs = letters.map(k => P.confidence(k, targetMs, keys));
+    const minConf = Math.min(...confs);
+    const unlock = minConf >= 1 && n < 26 ? TF.LEARN_ORDER[n] : null;
+    return { letters, confs, minConf, unlock, count: unlock ? n + 1 : n };
   };
 
   /* ---------- finger, pair and confusion analysis ---------- */
@@ -278,16 +292,14 @@
     return out;
   };
 
-  /* ---------- data ---------- */
-  P.exportAll = () => {
-    const o = { app: 'typimal', version: 2, exported: new Date().toISOString() };
-    Object.entries(K).forEach(([n, k]) => { o[n] = S.get(k, null); });
-    return o;
-  };
+  /* ---------- data (validation, migrations and backups live in js/storage.js) ---------- */
+  P.exportAll = () => TF.storage.exportAll();
   P.importAll = o => {
-    if (!o || !['typimal', 'typefast'].includes(o.app)) throw new Error('Not a Typimal export');
-    Object.entries(K).forEach(([n, k]) => { if (o[n] != null) S.set(k, o[n]); });
+    const result = TF.storage.validateImport(o);
+    if (!result.ok) throw new Error(result.errors.join(' '));
+    TF.storage.applyImport(result);
+    return result;
   };
-  P.resetAll = () => Object.values(K).forEach(k => S.del(k));
-  P.resetLearn = () => S.del(K.learn);
+  P.resetAll = () => { TF.storage.backup('before reset'); Object.values(K).forEach(k => S.del(k)); };
+  P.resetLearn = () => { TF.storage.backup('before Learn reset'); S.del(K.learn); };
 })();

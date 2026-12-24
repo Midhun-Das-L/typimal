@@ -89,4 +89,38 @@
     }
     return out;
   };
+  /**
+   * Words for a test from `pool`. With a seeded TF.rng the output is fully reproducible,
+   * which is what makes challenge links give a friend the exact same text.
+   * state carries sentence capitalisation across calls when more words are appended.
+   */
+  TF.testWords = (n, opts = {}) => {
+    const { pool = window.TF_WORDS || [], punct = false, nums = false, endSentence = true, state = { capNext: true }, r = TF.rng } = opts;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      let w = TF.pick(pool, r);
+      if (out.length && out[out.length - 1].toLowerCase().includes(w)) w = TF.pick(pool, r);
+      if (nums && r() < 0.1) {
+        w = String(Math.floor(r() * (r() < 0.5 ? 100 : 10000)));
+      } else if (punct) {
+        if (state.capNext) w = w[0].toUpperCase() + w.slice(1);
+        state.capNext = false;
+        const x = r();
+        if (x < 0.09) w += ',';
+        else if (x < 0.15) { w += '.'; state.capNext = true; }
+        else if (x < 0.17) { w += '?'; state.capNext = true; }
+        else if (x < 0.18) { w += '!'; state.capNext = true; }
+        else if (x < 0.20) w = `"${w}"`;
+        else if (x < 0.21) w += ';';
+        else if (x < 0.22) w += ':';
+        else if (x < 0.23) w = `(${w})`;
+      }
+      out.push(w);
+    }
+    if (punct && endSentence && out.length) {
+      const last = out.length - 1;
+      if (!/[.?!]["')]?$/.test(out[last]) && !/^\d+$/.test(out[last])) out[last] = out[last].replace(/[,;:]$/, '') + '.';
+    }
+    return out;
+  };
 })();

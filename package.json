@@ -1,0 +1,25 @@
+{
+  "name": "typimal",
+  "version": "2.3.0",
+  "description": "One-minute typing test with typing creatures, an adaptive touch-typing tutor and a personal coach. No runtime dependencies.",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Midhun-Das-L/typimal.git"
+  },
+  "homepage": "https://midhun-das-l.github.io/typimal/",
+  "scripts": {
+    "start": "node tests/serve.js",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
+    "@playwright/test": "1.63.0"
+  }
+}

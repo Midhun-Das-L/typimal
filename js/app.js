@@ -21,7 +21,7 @@
     punctuation: false, numbers: false, keyboard: false, fingers: true, layout: 'qwerty',
     caret: 'line', smoothCaret: true, paceOn: false, pace: 'pb', paceWpm: 60,
     strict: false, blind: false, sound: false, soundStyle: 'soft', volume: 0.5,
-    target: 35, introSeen: false,
+    target: 35, introSeen: false, highContrast: false, reduceMotion: false,
     custom: 'The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.'
   };
   const settings = Object.assign({}, DEFAULTS, store.get('tf-settings', {}));
@@ -32,6 +32,8 @@
     const root = document.documentElement;
     root.dataset.theme = settings.theme;
     root.dataset.size = settings.fontSize;
+    root.dataset.contrast = settings.highContrast ? 'high' : 'normal';
+    root.classList.toggle('reduce-motion', !!settings.reduceMotion);
     const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
     if (bg) $('meta[name="theme-color"]').setAttribute('content', bg);
     document.body.classList.toggle('focus-mode', !!settings.focusMode);
@@ -68,16 +70,23 @@
     $('#levelChip').title = `Level ${lv.level}: ${lv.into}/${lv.need} XP to level ${lv.level + 1}`;
   }
 
+  // live bars are built once and then only their text changes, so typing stays cheap
   function renderLive(bar, live, kbSel, fingerSel) {
-    const counter = live.timed ? (live.started ? live.remaining : live.timed) : `${live.done}/${live.total}`;
+    if (!bar._parts) {
+      bar.innerHTML = '<span class="counter"></span><span class="live-stat"><span></span> wpm</span><span class="live-stat"><span></span>% acc</span>';
+      bar._parts = [bar.querySelector('.counter'), ...bar.querySelectorAll('.live-stat span')];
+    }
+    const counter = String(live.timed ? (live.started ? live.remaining : live.timed) : `${live.done}/${live.total}`);
+    const vals = [counter, String(live.wpm), String(live.acc)];
+    bar._parts.forEach((n, i) => { if (n.textContent !== vals[i]) n.textContent = vals[i]; });
     bar.classList.toggle('is-running', live.started);
-    bar.innerHTML = `<span class="counter">${counter}</span>
-      <span class="live-stat"><span>${live.wpm}</span> wpm</span>
-      <span class="live-stat"><span>${live.acc}</span>% acc</span>`;
     const kb = $(kbSel);
     const finger = kb && !kb.hidden ? TF.lightKey(kb, live.next) : '';
     const fh = $(fingerSel);
     if (fh) {
+      const key = `${finger}|${live.next}`;
+      if (fh._key === key) return;
+      fh._key = key;
       fh.innerHTML = finger && live.next != null
         ? `next <kbd>${live.next === ' ' ? 'space' : live.next === '\n' ? 'enter' : esc(live.next)}</kbd> with your <b>${finger}</b>${TF.needsShift(live.next) ? ' + shift' : ''}`
         : '';
@@ -133,21 +142,16 @@
     r.focus = learnState.focus;
     if (!r.valid) { newLesson(); return; }
     const out = P.record(r);
-    const keys = P.keys();
     const l = P.learn();
-    const letters = TF.LEARN_ORDER.slice(0, l.count);
-    const confs = letters.map(k => P.confidence(k, targetMs(), keys));
-    const minConf = Math.min(...confs);
-    l.log[l.log.length - 1].minConf = Math.round(minConf * 1000) / 1000;
-    let unlockedLetter = null;
-    if (minConf >= 1 && l.count < 26) {
-      unlockedLetter = TF.LEARN_ORDER[l.count];
-      l.count++;
-    }
+    const step = P.learnStep(l.count, P.keys(), targetMs());
+    l.log[l.log.length - 1].minConf = Math.round(step.minConf * 1000) / 1000;
+    const unlockedLetter = step.unlock;
+    l.count = step.count;
     P.saveLearn(l);
     learnState.prev = learnState.last;
     learnState.last = r;
     afterSession(out);
+    TF.announce(`Lesson done: ${r.wpm} words per minute, ${Math.round(r.acc)} percent accuracy.${unlockedLetter ? ` New key unlocked: ${unlockedLetter}.` : ''}`);
     if (unlockedLetter) {
       TF.toast(`New key unlocked: <kbd>${esc(unlockedLetter)}</kbd>`, { html: true, icon: '🔓', ms: 3500 });
       TF.confetti();
@@ -177,7 +181,8 @@
       const a = keys[k];
       const cls = !inc ? 'locked' : c >= 1 ? 'mastered' : '';
       const tip = !inc ? `${k}: locked` : a && a.ms ? `${k}: ${Math.round(TF.msToWpm(a.ms))} wpm, ${a.n} timed keystrokes` : `${k}: no data yet`;
-      return `<button class="kt ${cls}${k === focus ? ' focus' : ''}${k === learnState.selected ? ' sel' : ''}" role="listitem" data-k="${k}" style="--p:${Math.round(c * 100)}" title="${esc(tip)}"${inc ? '' : ' tabindex="-1"'}>${k}</button>`;
+      const label = !inc ? `${k}, locked` : `${k}, ${Math.round(c * 100)}% ready${k === focus ? ', focus key' : ''}`;
+      return `<button class="kt ${cls}${k === focus ? ' focus' : ''}${k === learnState.selected ? ' sel' : ''}" data-k="${k}" style="--p:${Math.round(c * 100)}" title="${esc(tip)}" aria-label="${esc(label)}"${inc ? ` aria-pressed="${k === learnState.selected}"` : ' tabindex="-1" aria-disabled="true"'}>${k}</button>`;
     }).join('');
 
     // metrics
@@ -258,34 +263,8 @@
 
   const quoteLen = q => q.text.length <= 100 ? 'short' : q.text.length <= 250 ? 'medium' : 'long';
 
-  function genWords(n, pool = WORDS, punct = settings.punctuation, nums = settings.numbers, endSentence = true) {
-    const r = TF.rng, out = [];
-    for (let i = 0; i < n; i++) {
-      let w = TF.pick(pool, r);
-      if (out.length && out[out.length - 1].toLowerCase().includes(w)) w = TF.pick(pool, r);
-      if (nums && r() < 0.1) {
-        w = String(Math.floor(r() * (r() < 0.5 ? 100 : 10000)));
-      } else if (punct) {
-        if (gen.capNext) w = w[0].toUpperCase() + w.slice(1);
-        gen.capNext = false;
-        const x = r();
-        if (x < 0.09) w += ',';
-        else if (x < 0.15) { w += '.'; gen.capNext = true; }
-        else if (x < 0.17) { w += '?'; gen.capNext = true; }
-        else if (x < 0.18) { w += '!'; gen.capNext = true; }
-        else if (x < 0.20) w = `"${w}"`;
-        else if (x < 0.21) w += ';';
-        else if (x < 0.22) w += ':';
-        else if (x < 0.23) w = `(${w})`;
-      }
-      out.push(w);
-    }
-    if (punct && endSentence && out.length) {
-      const last = out.length - 1;
-      if (!/[.?!]["')]?$/.test(out[last]) && !/^\d+$/.test(out[last])) out[last] = out[last].replace(/[,;:]$/, '') + '.';
-    }
-    return out;
-  }
+  const genWords = (n, pool = WORDS, punct = settings.punctuation, nums = settings.numbers, endSentence = true) =>
+    TF.testWords(n, { pool, punct, nums, endSentence, state: gen });
 
   const flagLabel = (p, n) => (p ? ' + punctuation' : '') + (n ? ' + numbers' : '');
 
@@ -459,6 +438,7 @@
   }
 
   function onTestFinish(r) {
+    TF.announce(`Test finished. ${r.wpm} words per minute, ${Math.round(r.acc)} percent accuracy.`);
     lastResult = r;
     r.practice = !!r.spec.practice;
     r.challenge = !!challenge;
@@ -721,7 +701,9 @@
     ['Appearance', [
       { key: 'theme', label: 'Theme', type: 'theme' },
       { key: 'fontSize', label: 'Text size', type: 'seg', options: [['s', 'S'], ['m', 'M'], ['l', 'L'], ['xl', 'XL']] },
-      { key: 'focusMode', label: 'Fade the interface while typing', type: 'toggle' }
+      { key: 'focusMode', label: 'Fade the interface while typing', type: 'toggle' },
+      { key: 'highContrast', label: 'High-contrast text', hint: 'Makes untyped words and secondary text darker.', type: 'toggle' },
+      { key: 'reduceMotion', label: 'Reduce motion', hint: 'Turns off animations and confetti. Follows your system setting either way.', type: 'toggle' }
     ]],
     ['Caret', [
       { key: 'caret', label: 'Caret style', type: 'seg', options: [['line', 'line'], ['block', 'block'], ['underline', 'underline']] },
@@ -750,7 +732,8 @@
       { type: 'button', label: 'Reset Learn progress', action: 'resetLearn', danger: true }
     ]],
     ['Your data', [
-      { type: 'buttons', items: [['Export progress', 'export'], ['Import', 'import'], ['Reset everything', 'resetAll', true]] }
+      { type: 'buttons', items: [['Export progress', 'export'], ['Import', 'import'], ['Reset everything', 'resetAll', true]] },
+      { type: 'backup' }
     ]]
   ];
 
@@ -766,6 +749,10 @@
         return `<div class="set-row col"><span class="sl">${it.label}<output>${it.pct ? Math.round(v * 100) + '%' : v + ' ' + it.unit}</output></span>${it.hint ? `<span class="sh">${it.hint}</span>` : ''}<input type="range" data-set="${it.key}" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}"></div>`;
       }
       if (it.type === 'button') return `<div class="set-row"><button class="btn small${it.danger ? ' ghost danger' : ''}" data-act="${it.action}">${it.label}</button></div>`;
+      if (it.type === 'backup') {
+        const b = TF.storage.backupInfo();
+        return b ? `<div class="set-row"><span><span class="sl">Backup from ${TF.fmtDate(b.date, true)}</span><span class="sh">Saved automatically ${esc(b.reason || '')}.</span></span><button class="btn small" data-act="restore">Restore</button></div>` : '';
+      }
       if (it.type === 'buttons') return `<div class="set-row wrap">${it.items.map(([l, a, d]) => `<button class="btn small${d ? ' ghost danger' : ''}" data-act="${a}">${l}</button>`).join('')}</div>`;
       return '';
     }).join('')}</section>`).join('');
@@ -807,6 +794,10 @@
     } else if (act === 'resetLearn') {
       if (!confirm('Reset Learn progress back to six letters? Your key statistics are kept.')) return;
       P.resetLearn(); learnState.last = learnState.prev = null; newLesson(); TF.toast('Learn progress reset');
+    } else if (act === 'restore') {
+      if (!confirm('Replace your current progress with the backup? Your current progress becomes the new backup, so you can switch back.')) return;
+      TF.storage.restoreBackup();
+      location.reload();
     } else if (act === 'resetAll') {
       if (!confirm('Delete all tests, lessons, statistics, XP and achievements from this browser?')) return;
       P.resetAll(); learnState.last = learnState.prev = null; updateHeader(); newLesson(); TF.toast('All progress cleared');
@@ -816,24 +807,44 @@
   $('#importFile').addEventListener('change', async e => {
     const f = e.target.files[0];
     if (!f) return;
-    try { P.importAll(JSON.parse(await f.text())); TF.toast('Progress imported'); updateHeader(); renderLearnPanel(); if (view === 'progress') renderProgress(); }
-    catch (err) { TF.toast('That file is not a Typimal export.'); }
+    let obj;
+    try { obj = JSON.parse(await f.text()); } catch (err) { TF.toast('That file is not valid JSON.'); e.target.value = ''; return; }
+    try {
+      const res = P.importAll(obj);
+      TF.toast(`Progress imported${res.dropped ? ` (${res.dropped} damaged entr${res.dropped === 1 ? 'y' : 'ies'} skipped)` : ''}. Your previous data was backed up.`, { ms: 4200 });
+      updateHeader(); renderLearnPanel(); renderSettings(); if (view === 'progress') renderProgress();
+    } catch (err) { TF.toast(err.message || 'That file is not a Typimal export.', { ms: 4200 }); }
     e.target.value = '';
   });
 
+  const background = () => ['.topbar', '#main', '.footer'].map(s => $(s));
+  let settingsOpener = null;
   function openSettings() {
+    settingsOpener = document.activeElement;
     renderSettings();
     $('#settings').classList.add('open');
     $('#settings').setAttribute('aria-hidden', 'false');
     $('#scrim').hidden = false;
-    setTimeout(() => { const f = $('#settingsBody button, #settingsBody input'); if (f) f.focus(); }, 60);
+    background().forEach(n => n.setAttribute('inert', ''));
+    setTimeout(() => $('#settingsClose').focus(), 60);
   }
   function closeSettings() {
     $('#settings').classList.remove('open');
     $('#settings').setAttribute('aria-hidden', 'true');
     $('#scrim').hidden = true;
-    const e = activeEngine(); if (e) e.focus();
+    background().forEach(n => n.removeAttribute('inert'));
+    const e = activeEngine();
+    if (e) e.focus(); else if (settingsOpener && settingsOpener.focus) settingsOpener.focus();
   }
+  // keep Tab inside the drawer while it is open
+  $('#settings').addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const f = $$('#settings button, #settings input, #settings a[href]').filter(n => !n.disabled && n.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
   $('#settingsBtn').addEventListener('click', openSettings);
   $('#settingsClose').addEventListener('click', closeSettings);
   $('#scrim').addEventListener('click', closeSettings);
@@ -864,11 +875,12 @@
   let palItems = [], palSel = 0;
   function openPalette() {
     $('#palette').hidden = false;
+    $('#paletteInput').setAttribute('aria-expanded', 'true');
     $('#paletteInput').value = '';
     filterPalette();
     $('#paletteInput').focus();
   }
-  function closePalette() { $('#palette').hidden = true; const e = activeEngine(); if (e) e.focus(); }
+  function closePalette() { $('#palette').hidden = true; $('#paletteInput').setAttribute('aria-expanded', 'false'); const e = activeEngine(); if (e) e.focus(); }
   function filterPalette() {
     const q = $('#paletteInput').value.trim().toLowerCase();
     const all = commands();
@@ -885,8 +897,10 @@
   }
   function paintPalette() {
     $('#paletteList').innerHTML = palItems.length
-      ? palItems.map((c, i) => `<li role="option" data-i="${i}" aria-selected="${i === palSel}"><span class="pg">${esc(c.group)}</span>${esc(c.label)}</li>`).join('')
-      : '<li class="empty">No matching commands</li>';
+      ? palItems.map((c, i) => `<li role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === palSel}"><span class="pg">${esc(c.group)}</span>${esc(c.label)}</li>`).join('')
+      : '<li class="empty" role="option" aria-disabled="true">No matching commands</li>';
+    const inp = $('#paletteInput');
+    if (palItems.length) inp.setAttribute('aria-activedescendant', `pal-${palSel}`); else inp.removeAttribute('aria-activedescendant');
     const sel = $('#paletteList [aria-selected="true"]');
     if (sel) sel.scrollIntoView({ block: 'nearest' });
   }
@@ -914,14 +928,20 @@
     return `<span class="cr-icon ${cls}" style="--cc:${c.color}">${c.svg}</span>`;
   }
 
+  let trackStops = [], trackKey = '';
   function buildTrack() {
+    trackKey = '';
     $('#trackStops').innerHTML = TF.CREATURES.map(c => {
       const left = Math.min(1, c.min / TF.TRACK_MAX) * 100;
       return `<div class="stop" data-id="${c.id}" style="left:${left}%;--cc:${c.color}" title="${esc(c.name)}: ${c.min}+ wpm">${creatureIcon(c)}<span class="stop-n">${c.min}</span></div>`;
     }).join('');
+    trackStops = $$('#trackStops .stop').map(el => ({ el, c: TF.CREATURES.find(x => x.id === el.dataset.id) }));
   }
 
   function renderTrack(wpm, started) {
+    const key = `${wpm}|${started}`;
+    if (key === trackKey) return;   // nothing changed since the last frame
+    trackKey = key;
     const pct = clamp(wpm / TF.TRACK_MAX, 0, 1) * 100;
     $('#trackFill').style.width = pct + '%';
     const you = $('#trackYou');
@@ -930,8 +950,7 @@
     $('#trackYouVal').textContent = wpm;
     const here = TF.creatureFor(wpm);
     you.style.setProperty('--cc', here.color);
-    $$('#trackStops .stop').forEach(s => {
-      const c = TF.CREATURES.find(x => x.id === s.dataset.id);
+    trackStops.forEach(({ el: s, c }) => {
       const reached = started && wpm >= c.min && wpm > 0;
       s.classList.toggle('reached', reached);
       s.classList.toggle('current', started && c === here && wpm > 0);
@@ -960,7 +979,11 @@
     const el = (performance.now() - t.t0) / 1000;
     const left = clamp(SPRINT_SECONDS - el, 0, SPRINT_SECONDS);
     $('#rtFg').style.strokeDashoffset = (100 - left / SPRINT_SECONDS * 100).toFixed(2);
-    $('#spSec').textContent = Math.ceil(left);
+    const secs = Math.ceil(left);
+    if ($('#spSec').textContent !== String(secs)) {
+      $('#spSec').textContent = secs;
+      if (secs === 30 || secs === 10) TF.announce(`${secs} seconds left`);
+    }
     $('#ringTimer').classList.toggle('hurry', left <= 10);
     sprintRaf = requestAnimationFrame(ringLoop);
   }
@@ -1022,6 +1045,7 @@
     $('#srNew').hidden = !out.newCreature;
     $('#srTitle').innerHTML = `${t.article} <em>${esc(t.phrase)}</em>`;
     $('#srLine').textContent = [t.c.line, t.a.line].filter(Boolean).join(' ');
+    TF.announce(`Time is up. You type like ${t.article} ${t.phrase}: ${r.wpm} words per minute, ${r.cpm} characters per minute, ${Math.round(r.acc)} percent accuracy.`);
     $('#srWpm').textContent = r.wpm;
     $('#srCpm').textContent = r.cpm;
     $('#srAcc').textContent = `${Math.round(r.acc)}%`;
@@ -1221,7 +1245,7 @@
     if (!eng) return;
     const t = e.target;
     if (t === eng.input || mod || e.altKey) return;
-    if (t.matches && (t.matches('input, textarea, select') || (t.matches('button, a, [role=listitem]') && (e.key === 'Enter' || e.key === ' ')))) return;
+    if (t.matches && (t.matches('input, textarea, select') || (t.matches('button, a') && (e.key === 'Enter' || e.key === ' ')))) return;
     if (e.key.length === 1 || e.key === 'Backspace') eng.focus();
   });
 
@@ -1242,7 +1266,7 @@
   });
 
   sprintEng = TF.createEngine($('#sprintEngine'), {
-    settings: Object.create(settings, { lines: { value: 2 }, blind: { value: false } }),
+    settings: Object.create(settings, { lines: { value: 3 }, blind: { value: false } }),
     onStart: () => { onStart(); $('#sprintCard').classList.add('running'); sprintRaf = requestAnimationFrame(ringLoop); },
     moreWords: n => genWords(n, WORDS, false, false, false),
     onProgress: live => { renderMeters(live); renderTrack(live.wpm, live.started); },
@@ -1266,6 +1290,10 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { learnEng.refresh(); testEng.refresh(); sprintEng.refresh(); });
 
   // boot
+  $$('.app-version').forEach(n => { n.textContent = 'v' + TF.VERSION; });
+  if (TF.storage.report.recovered.length) {
+    setTimeout(() => TF.toast('Some saved data was damaged and has been reset. A copy was kept in this browser.', { ms: 5200 }), 600);
+  }
   applySettings();
   updateHeader();
   const h = location.hash.slice(1);
