@@ -52,7 +52,8 @@ test('Learn unlocks the next letter once every key is at target speed', async ({
   await seed(page, { 'tf-schema': '3', 'tf-keys': fast, 'tf-settings': { introSeen: true } });
   await page.goto('/#learn');
   await expect(page.locator('#keyStrip .kt:not(.locked)')).toHaveCount(6);
-  await typeWords(page, 'learn', Infinity, { delay: 20 });
+  // a lesson must last at least 2 seconds to count, so type at a (very fast) human pace
+  await typeWords(page, 'learn', Infinity, { delay: 45 });
   await expect(page.locator('.toast', { hasText: 'New key unlocked' })).toBeVisible();
   await expect(page.locator('#keyStrip .kt:not(.locked)')).toHaveCount(7);
   expect(await page.evaluate(() => window.Typimal.profile.learn().count)).toBe(7);
