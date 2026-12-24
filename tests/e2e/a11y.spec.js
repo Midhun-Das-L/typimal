@@ -1,7 +1,7 @@
 const AxeBuilder = require('@axe-core/playwright').default;
 const { test, expect } = require('./fixtures');
 
-const VIEWS = ['sprint', 'learn', 'test', 'progress', 'about'];
+const VIEWS = ['sprint', 'learn', 'test', 'leaderboard', 'progress', 'about'];
 
 for (const view of VIEWS) {
   test(`${view} page has no serious accessibility violations`, async ({ page }) => {

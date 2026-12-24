@@ -176,6 +176,74 @@
     return o;
   }
 
-  TF.storage = { SCHEMA, KEYS, init, report, backup, backupInfo, restoreBackup, validateImport, applyImport, exportAll, clean, snapshot };
+  /* ---------- merging two devices' progress (cloud sync) ---------- */
+  /**
+   * Combine two exports into one. Merging is idempotent (merging the same data
+   * twice changes nothing) and order-independent for everything except your
+   * daily goal, which the first argument (this device) keeps.
+   */
+  function merge(a, b) {
+    a = a || {}; b = b || {};
+    const objOr = v => (isObj(v) ? v : {});
+    const histKey = h => `${h.date}|${h.label}|${h.wpm}`;
+    const hist = new Map();
+    [...(Array.isArray(a.hist) ? a.hist : []), ...(Array.isArray(b.hist) ? b.hist : [])].forEach(h => { if (isObj(h)) hist.set(histKey(h), h); });
+
+    const pickBy = (x, y, score) => {
+      const out = { ...objOr(x) };
+      Object.entries(objOr(y)).forEach(([k, v]) => { if (!(k in out) || score(v) > score(out[k])) out[k] = v; });
+      return out;
+    };
+    const pbs = pickBy(a.pbs, b.pbs, p => num(p && p.wpm) * 1e13 - num(p && p.date));
+    const keys = pickBy(a.keys, b.keys, s => (num(s && s.hit) + num(s && s.miss)) * 1e6 + num(s && s.n));
+    const bi = pickBy(a.bi, b.bi, x => num(x && x.n));
+    const conf = {};
+    [objOr(a.conf), objOr(b.conf)].forEach(c => Object.entries(c).forEach(([e, m]) => {
+      conf[e] = conf[e] || {};
+      Object.entries(objOr(m)).forEach(([t, n]) => { conf[e][t] = Math.max(conf[e][t] || 0, num(n)); });
+    }));
+
+    const la = objOr(a.learn), lb = objOr(b.learn);
+    const logs = new Map();
+    [...(la.log || []), ...(lb.log || [])].forEach(e => { if (isObj(e)) logs.set(`${e.date}|${e.wpm}`, e); });
+    const learn = {
+      count: Math.max(num(la.count, 6), num(lb.count, 6)),
+      lessons: Math.max(num(la.lessons), num(lb.lessons)),
+      log: [...logs.values()].sort((x, y) => num(x.date) - num(y.date)).slice(-300)
+    };
+
+    const ma = objOr(a.meta), mb = objOr(b.meta);
+    const earliest = (x, y) => {
+      const out = { ...objOr(x) };
+      Object.entries(objOr(y)).forEach(([k, v]) => { out[k] = k in out ? Math.min(num(out[k]), num(v)) : v; });
+      return out;
+    };
+    const days = { ...objOr(ma.days) };
+    Object.entries(objOr(mb.days)).forEach(([d, v]) => { days[d] = Math.max(num(days[d]), num(v)); });
+    const meta = {
+      xp: Math.max(num(ma.xp), num(mb.xp)),
+      goal: num(ma.goal, num(mb.goal, 10)),
+      ach: earliest(ma.ach, mb.ach),
+      creatures: earliest(ma.creatures, mb.creatures),
+      days
+    };
+
+    return {
+      app: 'typimal', schema: SCHEMA, appVersion: TF.VERSION, exported: new Date().toISOString(),
+      hist: [...hist.values()].sort((x, y) => num(x.date) - num(y.date)).slice(-1000),
+      pbs, keys, bi, conf, learn, meta
+    };
+  }
+
+  /** Write merged progress from a sync. Takes a backup the first time on this device. */
+  function applySync(merged) {
+    const result = validateImport(merged);
+    if (!result.ok) return false;
+    if (!S.get('tf-sync', null)) backup('before first sync');
+    Object.entries(result.data).forEach(([k, v]) => S.set(k, v));
+    return true;
+  }
+
+  TF.storage = { SCHEMA, KEYS, init, report, backup, backupInfo, restoreBackup, validateImport, applyImport, exportAll, clean, snapshot, merge, applySync };
   init();
 })();

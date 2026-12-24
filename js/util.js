@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const TF = window.TF = window.TF || {};
-  TF.VERSION = '2.3.0';
+  TF.VERSION = '2.4.0';
 
   TF.$ = (s, r = document) => r.querySelector(s);
   TF.$$ = (s, r = document) => [...r.querySelectorAll(s)];

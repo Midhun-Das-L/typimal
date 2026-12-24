@@ -4,6 +4,8 @@ const base = require('@playwright/test');
 const test = base.test.extend({
   page: async ({ page }, use) => {
     await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    // tests never reach the real Supabase project; cloud tests add their own mock on top
+    await page.route(/supabase\.co/, r => r.abort());
     await use(page);
   }
 });

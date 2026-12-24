@@ -425,6 +425,7 @@
   /* ===================== 5. results ===================== */
   function afterSession(out, { badges = true } = {}) {
     updateHeader();
+    TF.cloud.scheduleSync();
     if (out.xp.after.level > out.xp.before.level) {
       TF.toast(`Level up! You're now level ${out.xp.after.level}`, { icon: '⬆️', ms: 3500 });
       TF.confetti();
@@ -866,6 +867,11 @@
     [['punctuation', 'punctuation'], ['numbers', 'numbers'], ['paceOn', 'pace caret'], ['strict', 'stop on error'], ['blind', 'blind mode'], ['sound', 'keystroke sounds'], ['keyboard', 'keyboard in tests'], ['focusMode', 'focus mode']]
       .forEach(([k, l]) => add('Toggle', `${settings[k] ? 'Turn off' : 'Turn on'} ${l}`, () => { setSetting(k, !settings[k]); if (view === 'test' && !testEng.isRunning()) newTest(); }));
     Object.entries(TF.LAYOUTS).forEach(([k, v]) => add('Layout', v.name, () => { setSetting('layout', k); renderLearnPanel(); }));
+    if (TF.cloud.enabled) {
+      add('Go to', 'Leaderboard', () => go('leaderboard'));
+      if (TF.cloud.user) { add('Account', 'Account settings', openAccount); add('Account', 'Sync now', () => TF.cloud.sync()); add('Account', 'Sign out', () => $('#signOut').click()); }
+      else add('Account', 'Sign in with Google', () => TF.cloud.signIn());
+    }
     add('Data', 'Export progress', () => dataAction('export'));
     add('Data', 'Import progress', () => dataAction('import'));
     add('App', 'Open settings', openSettings);
@@ -1033,6 +1039,7 @@
     const out = r.valid ? P.record(r) : { pb: null, xp: null, unlocked: [], newCreature: false };
     if (r.valid) afterSession(out);
     showSprintResult(r, out, t);
+    handleSprintScore(r);
   }
 
   function showSprintResult(r, out, t) {
@@ -1165,6 +1172,201 @@
     newSprint();
   }
 
+  /* ===================== 7c. accounts, sync and the leaderboard ===================== */
+  const C = TF.cloud;
+  const GOOGLE_G = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.6V6.7h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.7l4 3.1C6.3 7 8.9 4.8 12 4.8z"/></svg>';
+
+  const avatarHTML = () => {
+    const url = (C.profile && C.profile.avatar_url) || (C.user && C.user.avatar);
+    const name = (C.profile && C.profile.username) || (C.user && (C.user.name || C.user.email)) || '?';
+    return url ? `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(name[0].toUpperCase())}</span>`;
+  };
+  const relTime = ts => {
+    const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
+    return TF.fmtDate(ts);
+  };
+
+  function renderAccount() {
+    const btn = $('#accountBtn');
+    btn.hidden = !C.enabled;
+    if (!C.enabled) return;
+    btn.classList.toggle('signed-in', !!C.user);
+    if (C.user) {
+      $('#accAvatar').innerHTML = avatarHTML();
+      $('#accLabel').textContent = (C.profile && C.profile.username) || C.user.name || 'Account';
+      btn.title = 'Your account';
+      btn.setAttribute('aria-label', `Account: ${$('#accLabel').textContent}`);
+    } else {
+      $('#accAvatar').innerHTML = GOOGLE_G;
+      $('#accLabel').textContent = 'Sign in';
+      btn.title = 'Sign in with Google to save your progress and join the leaderboard';
+      btn.setAttribute('aria-label', 'Sign in with Google');
+    }
+    renderSyncState();
+  }
+
+  function renderSyncState() {
+    const state = C.user ? C.status : 'idle';
+    $('#syncDot').dataset.state = state;
+    $('#accSyncDot').dataset.state = state;
+    const at = C.lastSync();
+    $('#accSyncText').textContent = state === 'syncing' ? 'Syncing…'
+      : state === 'offline' ? 'Offline. Your progress is saved here and will sync later.'
+        : state === 'error' ? `Sync problem: ${C.statusDetail || 'try again'}`
+          : at ? `Progress synced ${relTime(at)}` : 'Not synced yet';
+  }
+
+  function openAccount() {
+    const p = C.profile || {};
+    $('#accDlgAvatar').innerHTML = avatarHTML();
+    $('#accDlgWho').textContent = [C.user.name, C.user.email].filter(Boolean).join(' · ');
+    $('#usernameInput').value = p.username || '';
+    $('#publicToggle').checked = p.is_public !== false;
+    renderSyncState();
+    $('#accountDialog').showModal();
+  }
+
+  $('#accountBtn').addEventListener('click', () => (C.user ? openAccount() : C.signIn()));
+  $('#accClose').addEventListener('click', () => $('#accountDialog').close());
+  $('#accountDialog').addEventListener('close', () => { const e = activeEngine(); if (e) e.focus(); });
+  $('#usernameForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = $('#usernameInput').value.trim().toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) { TF.toast('Use 3 to 20 lowercase letters, numbers or underscores.'); return; }
+    try { await C.updateProfile({ username: name }); TF.toast(`You're @${name} on the leaderboard`); }
+    catch (err) { TF.toast(err.message); }
+  });
+  $('#publicToggle').addEventListener('change', async e => {
+    try { await C.updateProfile({ is_public: e.target.checked }); TF.toast(e.target.checked ? 'You appear on the leaderboard' : 'Your scores are now private'); }
+    catch (err) { e.target.checked = !e.target.checked; TF.toast(err.message); }
+  });
+  $('#syncNow').addEventListener('click', () => C.sync());
+  $('#signOut').addEventListener('click', async () => {
+    await C.signOut();
+    $('#accountDialog').close();
+    TF.toast('Signed out. Your progress stays on this device.');
+  });
+  $('#deleteAccount').addEventListener('click', async () => {
+    const name = (C.profile && C.profile.username) || 'delete';
+    const typed = prompt(`This permanently deletes your account, synced progress and leaderboard scores. Progress on this device is kept.\n\nType ${name} to confirm.`);
+    if (typed == null) return;
+    if (typed.trim().toLowerCase() !== name) { TF.toast('The name did not match, so nothing was deleted.'); return; }
+    try { await C.deleteAccount(); $('#accountDialog').close(); TF.toast('Your account was deleted.'); }
+    catch (err) { TF.toast(`Could not delete the account: ${err.message}`); }
+  });
+
+  TF.on('cloud:auth', () => { renderAccount(); if (view === 'leaderboard') renderLeaderboard(); });
+  TF.on('cloud:profile', renderAccount);
+  TF.on('cloud:status', renderSyncState);
+  TF.on('cloud:error', msg => TF.toast(`Sign-in did not finish: ${msg}`, { ms: 5000 }));
+  TF.on('cloud:signedin', () => {
+    TF.toast(`Signed in as @${(C.profile && C.profile.username) || C.user.name}. Your progress now syncs.`, { ms: 4200 });
+    submitPendingScore();
+  });
+  TF.on('cloud:synced', changed => {
+    if (!changed) return;
+    updateHeader();
+    if (view === 'learn') renderLearnPanel();
+    if (view === 'progress') renderProgress();
+    renderCollection();
+  });
+
+  /* scores from the one-minute test */
+  const PENDING = 'tf-pending-score';
+  async function handleSprintScore(r) {
+    const box = $('#srRank');
+    box.hidden = !C.enabled || !r.valid || r.acc < 50;
+    if (box.hidden) return;
+    if (!C.user) {
+      try { sessionStorage.setItem(PENDING, JSON.stringify({ wpm: r.wpm, cpm: r.cpm, acc: r.acc, creature: r.creature, keys: r.keys, seed: r.spec.seed, at: Date.now() })); } catch (e) { /* ignore */ }
+      box.innerHTML = `<button class="btn small google-btn" id="srSignIn">${GOOGLE_G}Sign in with Google</button><span>to put this score on the leaderboard.</span>`;
+      $('#srSignIn').onclick = () => C.signIn();
+      return;
+    }
+    box.innerHTML = '<span>Adding your score to the leaderboard…</span>';
+    try {
+      await C.submitSprint(r);
+      const me = await C.myRank('week').catch(() => null);
+      box.innerHTML = me
+        ? `<span class="rank-pill">#${me.rank}</span><span>this week, out of ${me.total} typist${me.total === 1 ? '' : 's'}.</span> <a href="#leaderboard">See the leaderboard →</a>`
+        : '<span>Score saved. Your profile is private, so it is not ranked publicly.</span>';
+      TF.announce(me ? `You rank number ${me.rank} this week.` : 'Score saved.');
+    } catch (e) {
+      box.innerHTML = `<span>Not added to the leaderboard: ${esc(e.message)}.</span>`;
+    }
+  }
+
+  async function submitPendingScore() {
+    let p = null;
+    try { p = JSON.parse(sessionStorage.getItem(PENDING) || 'null'); sessionStorage.removeItem(PENDING); } catch (e) { p = null; }
+    if (!p || Date.now() - p.at > 15 * 60 * 1000) return;
+    try {
+      await C.submitSprint({ ...p, spec: { seed: p.seed } });
+      TF.toast(`Your ${p.wpm} wpm one-minute score is on the leaderboard`, { icon: '🏆' });
+    } catch (e) { TF.toast(`Score not added: ${e.message}`); }
+  }
+
+  /* leaderboard page */
+  let lbPeriod = 'week';
+  const PERIOD_TEXT = { day: 'today', week: 'this week', all: 'of all time' };
+  async function renderLeaderboard() {
+    const list = $('#lbList'), me = $('#lbMe');
+    $$('#lbPeriod .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.period === lbPeriod));
+    if (!C.enabled) {
+      me.hidden = true;
+      list.innerHTML = '<div class="lb-empty"><b>The leaderboard isn\'t connected on this copy of Typimal.</b><span>Whoever runs this site can switch it on with a free Supabase project: see docs/CLOUD-SETUP.md.</span></div>';
+      return;
+    }
+    list.innerHTML = Array.from({ length: 6 }, () => '<div class="lb-row skeleton"><span></span><span></span><span></span></div>').join('');
+    const period = lbPeriod;
+    try {
+      const rows = await C.leaderboard(period);
+      if (period !== lbPeriod) return;
+      list.innerHTML = rows && rows.length ? rows.map(r => {
+        const c = TF.CREATURES.find(x => x.id === r.creature) || TF.CREATURES[0];
+        const av = r.avatar_url ? `<img src="${esc(r.avatar_url)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span>${esc(r.username[0].toUpperCase())}</span>`;
+        return `<div class="lb-row${r.is_me ? ' me' : ''}${r.rank <= 3 ? ' top' + r.rank : ''}">
+          <span class="lb-rank">${r.rank}</span>
+          <span class="acc-avatar">${av}</span>
+          <span class="lb-name"><b>@${esc(r.username)}</b>${r.is_me ? '<em>you</em>' : ''}</span>
+          <span class="lb-creature" title="${esc(c.name)}">${creatureIcon(c, 'tiny')}<span>${esc(c.name)}</span></span>
+          <span class="lb-wpm"><b>${r.wpm}</b> wpm</span>
+          <span class="lb-acc">${Math.round(r.accuracy)}%</span>
+          <span class="lb-when">${relTime(r.achieved_at)}</span>
+        </div>`;
+      }).join('') : `<div class="lb-empty"><b>No scores ${PERIOD_TEXT[period]} yet.</b><span>Take the one-minute test and be the first.</span><a class="btn primary small" href="#sprint">Take the test</a></div>`;
+    } catch (e) {
+      list.innerHTML = `<div class="lb-empty"><b>Couldn't load the leaderboard.</b><span>${esc(e.message)}</span><button class="btn small" id="lbRetry">Try again</button></div>`;
+      $('#lbRetry').onclick = renderLeaderboard;
+    }
+    // your own standing
+    me.hidden = false;
+    if (!C.user) {
+      me.innerHTML = `<span>Sign in to save your progress across devices and appear on the leaderboard.</span><button class="btn small google-btn" id="lbSignIn">${GOOGLE_G}Sign in with Google</button>`;
+      $('#lbSignIn').onclick = () => C.signIn();
+      return;
+    }
+    try {
+      const r = await C.myRank(period);
+      if (period !== lbPeriod) return;
+      me.innerHTML = r
+        ? `<span class="rank-pill">#${r.rank}</span><span>You're ranked <b>${r.rank}</b> of ${r.total} ${PERIOD_TEXT[period]}, with <b>${r.wpm} wpm</b>.</span><a class="btn small" href="#sprint">Beat it</a>`
+        : (C.profile && C.profile.is_public === false)
+          ? '<span>Your profile is private, so your scores are not ranked. Change this in your account.</span>'
+          : `<span>No score ${PERIOD_TEXT[period]} yet. Take the one-minute test to get ranked.</span><a class="btn small primary" href="#sprint">Take the test</a>`;
+    } catch (e) { me.hidden = true; }
+  }
+  $('#lbPeriod').addEventListener('click', e => {
+    const b = e.target.closest('[data-period]');
+    if (!b) return;
+    lbPeriod = b.dataset.period;
+    renderLeaderboard();
+  });
+
   /* ===================== 8. routing, shortcuts, boot ===================== */
   let view = 'sprint';
   const activeEngine = () => view === 'learn' ? learnEng
@@ -1177,7 +1379,7 @@
   }
 
   function showView(name) {
-    if (!['sprint', 'learn', 'test', 'progress', 'about'].includes(name)) name = 'sprint';
+    if (!['sprint', 'learn', 'test', 'leaderboard', 'progress', 'about'].includes(name)) name = 'sprint';
     const prev = view;
     view = name;
     document.body.dataset.view = name;
@@ -1201,6 +1403,8 @@
       const t = testEng.test;
       if (!t || (t.done && $('#results').hidden)) newTest();
       else requestAnimationFrame(() => { testEng.refresh(); if ($('#results').hidden) testEng.focus(); else TF.redrawCharts(); });
+    } else if (name === 'leaderboard') {
+      renderLeaderboard();
     } else if (name === 'progress') {
       renderProgress();
     }
@@ -1300,6 +1504,8 @@
   if (h.startsWith('challenge=')) loadChallenge(h);
   else if (h.startsWith('sprint=')) loadSprintChallenge(h);
   else showView(h || 'sprint');
+  renderAccount();
+  TF.cloud.init();
 
   window.Typimal = window.TypeFast = { settings, learn: learnEng, test: testEng, sprint: sprintEng, profile: P, go, newTest, newLesson, newSprint };
 })();

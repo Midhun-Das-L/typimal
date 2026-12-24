@@ -1,6 +1,6 @@
 {
   "name": "typimal",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "One-minute typing test with typing creatures, an adaptive touch-typing tutor and a personal coach. No runtime dependencies.",
   "private": true,
   "license": "MIT",
@@ -13,6 +13,7 @@
     "start": "node tests/serve.js",
     "test": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test",
+    "test:db": "tests/sql/run.sh",
     "test:all": "npm test && npm run test:e2e"
   },
   "engines": {

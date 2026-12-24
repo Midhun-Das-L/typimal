@@ -20,14 +20,14 @@ function memoryStorage(initial = {}) {
 }
 
 const DEFAULT_FILES = [
-  'data/words.js', 'data/quotes.js', 'data/code.js',
-  'js/util.js', 'js/storage.js', 'js/layouts.js', 'js/model.js', 'js/profile.js', 'js/scoring.js', 'js/creatures.js', 'js/engine.js'
+  'data/words.js', 'data/quotes.js', 'data/code.js', 'js/config.js',
+  'js/util.js', 'js/storage.js', 'js/layouts.js', 'js/model.js', 'js/profile.js', 'js/scoring.js', 'js/creatures.js', 'js/engine.js', 'js/cloud.js'
 ];
 
 /** Returns the TF namespace plus the storage used. Pass `storage` to start from saved data. */
 function load({ storage = memoryStorage(), files = DEFAULT_FILES } = {}) {
   const ctx = {
-    localStorage: storage, console, setTimeout, clearTimeout, setInterval, clearInterval, performance,
+    localStorage: storage, console, crypto: globalThis.crypto, TextEncoder, setTimeout, clearTimeout, setInterval, clearInterval, performance,
     btoa: s => Buffer.from(s, 'binary').toString('base64'),
     atob: s => Buffer.from(s, 'base64').toString('binary'),
     escape, unescape, encodeURIComponent, decodeURIComponent,

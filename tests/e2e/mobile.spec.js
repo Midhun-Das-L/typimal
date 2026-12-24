@@ -1,6 +1,6 @@
 const { test, expect } = require('./fixtures');
 
-for (const view of ['sprint', 'learn', 'test', 'progress', 'about']) {
+for (const view of ['sprint', 'learn', 'test', 'leaderboard', 'progress', 'about']) {
   test(`${view} fits a phone screen without sideways scrolling`, async ({ page }) => {
     await page.goto(`/#${view}`);
     await page.waitForTimeout(300);

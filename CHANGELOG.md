@@ -5,6 +5,23 @@ Pushing a tag such as `v2.3.0` publishes a GitHub release with that version's no
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-24
+
+Accounts, sync and a public leaderboard.
+
+### Added
+- **Sign in with Google** (optional). Typing still works without an account.
+- **Progress sync** across devices. Each device merges its history, personal bests, key statistics, XP, achievements and creatures with the cloud copy, without double counting.
+- **Leaderboard** page: each typist's best one-minute test today, this week or of all time, with your own rank.
+- One-minute results show your rank; guests are offered sign-in, and their score is added after they sign in.
+- Account dialog: choose your leaderboard username, hide yourself from the leaderboard, sync now, sign out, or delete your account and all its data.
+- `supabase/schema.sql`: tables with Row Level Security, a plausibility-checked `submit_sprint()` and leaderboard functions.
+- Database security tests against real Postgres in CI (`npm run test:db`), unit tests for sync merging and PKCE, and browser tests for sign-in, sync, score submission and the account dialog against a simulated Supabase.
+- `docs/CLOUD-SETUP.md`: step-by-step setup for Google sign-in.
+
+### Changed
+- The site still has no runtime dependencies: the Supabase client is a small built-in module that calls the API directly.
+
 ## [2.3.0] - 2026-12-24
 
 A quality release: tests, safer data and accessibility.
@@ -57,7 +74,8 @@ A quality release: tests, safer data and accessibility.
 ### Added
 - First release as TypeFast: time, word, quote and custom tests, live statistics, results with a speed chart, a progress page and weak-key drills.
 
-[Unreleased]: https://github.com/Midhun-Das-L/typimal/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/Midhun-Das-L/typimal/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/Midhun-Das-L/typimal/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/Midhun-Das-L/typimal/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/Midhun-Das-L/typimal/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Midhun-Das-L/typimal/compare/v2.0.0...v2.1.0
