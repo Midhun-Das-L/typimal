@@ -44,6 +44,8 @@ declare
   n int := 0;
 begin
   base := lower(regexp_replace(coalesce(
+            new.raw_user_meta_data ->> 'user_name',          -- GitHub login
+            new.raw_user_meta_data ->> 'preferred_username',
             new.raw_user_meta_data ->> 'name',
             split_part(new.email, '@', 1),
             'typist'), '[^a-zA-Z0-9]+', '', 'g'));

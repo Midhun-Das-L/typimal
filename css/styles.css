@@ -286,8 +286,11 @@ body.typing .learn-metrics.chrome, body.typing .key-strip.chrome { opacity: .12;
 .sync-dot[data-state="syncing"] { background: var(--accent); animation: beat 1s ease-in-out infinite; }
 .sync-dot[data-state="offline"] { background: var(--warn); }
 .sync-dot[data-state="error"] { background: var(--error); }
-.google-btn { gap: 8px; }
-.google-btn svg { flex: none; }
+.signin-btn { gap: 8px; }
+.signin-btn svg { flex: none; }
+.signin-dialog { width: min(400px, 92vw); }
+.signin-choices { display: flex; flex-direction: column; gap: 10px; }
+.signin-choices .btn { justify-content: center; padding: 12px; }
 
 .account-dialog { width: min(480px, 92vw); }
 .acc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }

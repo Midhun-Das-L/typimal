@@ -870,7 +870,7 @@
     if (TF.cloud.enabled) {
       add('Go to', 'Leaderboard', () => go('leaderboard'));
       if (TF.cloud.user) { add('Account', 'Account settings', openAccount); add('Account', 'Sync now', () => TF.cloud.sync()); add('Account', 'Sign out', () => $('#signOut').click()); }
-      else add('Account', 'Sign in with Google', () => TF.cloud.signIn());
+      else add('Account', signInWith(), startSignIn);
     }
     add('Data', 'Export progress', () => dataAction('export'));
     add('Data', 'Import progress', () => dataAction('import'));
@@ -1174,7 +1174,20 @@
 
   /* ===================== 7c. accounts, sync and the leaderboard ===================== */
   const C = TF.cloud;
-  const GOOGLE_G = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.6V6.7h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.7l4 3.1C6.3 7 8.9 4.8 12 4.8z"/></svg>';
+  const ICONS = {
+    github: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>',
+    google: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.6V6.7h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.7l4 3.1C6.3 7 8.9 4.8 12 4.8z"/></svg>'
+  };
+  // with one provider, sign-in buttons go straight to it; with several, they offer a choice
+  const signInWith = () => C.providers.length > 1 ? 'Sign in' : `Sign in with ${C.providerName(C.providers[0])}`;
+  const signInIcon = () => C.providers.length > 1 ? '' : (ICONS[C.providers[0]] || '');
+  const signInButton = id => `<button class="btn small signin-btn" id="${id}">${signInIcon()}${signInWith()}</button>`;
+  function startSignIn() {
+    if (C.providers.length <= 1) { C.signIn(C.providers[0]); return; }
+    const d = $('#signinDialog');
+    $('#signinChoices').innerHTML = C.providers.map(p => `<button class="btn signin-btn" data-provider="${p}">${ICONS[p] || ''}Continue with ${C.providerName(p)}</button>`).join('');
+    d.showModal();
+  }
 
   const avatarHTML = () => {
     const url = (C.profile && C.profile.avatar_url) || (C.user && C.user.avatar);
@@ -1201,10 +1214,10 @@
       btn.title = 'Your account';
       btn.setAttribute('aria-label', `Account: ${$('#accLabel').textContent}`);
     } else {
-      $('#accAvatar').innerHTML = GOOGLE_G;
+      $('#accAvatar').innerHTML = signInIcon() || '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 21a8 8 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
       $('#accLabel').textContent = 'Sign in';
-      btn.title = 'Sign in with Google to save your progress and join the leaderboard';
-      btn.setAttribute('aria-label', 'Sign in with Google');
+      btn.title = `${signInWith()} to save your progress and join the leaderboard`;
+      btn.setAttribute('aria-label', signInWith());
     }
     renderSyncState();
   }
@@ -1230,7 +1243,9 @@
     $('#accountDialog').showModal();
   }
 
-  $('#accountBtn').addEventListener('click', () => (C.user ? openAccount() : C.signIn()));
+  $('#accountBtn').addEventListener('click', () => (C.user ? openAccount() : startSignIn()));
+  $('#signinChoices').addEventListener('click', e => { const b = e.target.closest('[data-provider]'); if (b) C.signIn(b.dataset.provider); });
+  $('#signinClose').addEventListener('click', () => $('#signinDialog').close());
   $('#accClose').addEventListener('click', () => $('#accountDialog').close());
   $('#accountDialog').addEventListener('close', () => { const e = activeEngine(); if (e) e.focus(); });
   $('#usernameForm').addEventListener('submit', async e => {
@@ -1283,8 +1298,8 @@
     if (box.hidden) return;
     if (!C.user) {
       try { sessionStorage.setItem(PENDING, JSON.stringify({ wpm: r.wpm, cpm: r.cpm, acc: r.acc, creature: r.creature, keys: r.keys, seed: r.spec.seed, at: Date.now() })); } catch (e) { /* ignore */ }
-      box.innerHTML = `<button class="btn small google-btn" id="srSignIn">${GOOGLE_G}Sign in with Google</button><span>to put this score on the leaderboard.</span>`;
-      $('#srSignIn').onclick = () => C.signIn();
+      box.innerHTML = `${signInButton('srSignIn')}<span>to put this score on the leaderboard.</span>`;
+      $('#srSignIn').onclick = startSignIn;
       return;
     }
     box.innerHTML = '<span>Adding your score to the leaderboard…</span>';
@@ -1346,8 +1361,8 @@
     // your own standing
     me.hidden = false;
     if (!C.user) {
-      me.innerHTML = `<span>Sign in to save your progress across devices and appear on the leaderboard.</span><button class="btn small google-btn" id="lbSignIn">${GOOGLE_G}Sign in with Google</button>`;
-      $('#lbSignIn').onclick = () => C.signIn();
+      me.innerHTML = `<span>Sign in to save your progress across devices and appear on the leaderboard.</span>${signInButton('lbSignIn')}`;
+      $('#lbSignIn').onclick = startSignIn;
       return;
     }
     try {

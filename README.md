@@ -55,7 +55,7 @@ Most typing sites give you a number and stop there. Typimal does three things th
 | --- | --- | --- |
 | Your one-minute result is one of nine original creatures, given a personality by your accuracy: *a Precise Cheetah*, *a Wild Octopus*. Download the card, send a challenge link, collect them all. | Learn mode times every keystroke, builds each lesson around your slowest key, and unlocks new letters only when you're ready. | A coach turns your data into plain sentences: your slowest finger, the keys you swap, the letter pairs holding you back. Each comes with a one-click drill. |
 
-It's plain HTML, CSS and JavaScript: no frameworks, no runtime dependencies, no build step, no tracking. Accounts are optional: sign in with Google to sync your progress and join the public leaderboard. It's covered by 75+ automated tests, including database security tests, and meets WCAG AA contrast in every theme.
+It's plain HTML, CSS and JavaScript: no frameworks, no runtime dependencies, no build step, no tracking. Accounts are optional: sign in with GitHub to sync your progress and join the public leaderboard. It's covered by 75+ automated tests, including database security tests, and meets WCAG AA contrast in every theme.
 
 ## 🚀 Features
 
@@ -140,7 +140,7 @@ When time is up, your creature spins in, along with how far you are from the nex
 
 ## 🏆 Accounts and the leaderboard
 
-Sign in with Google (optional) to:
+Sign in with GitHub (optional) to:
 
 - **Sync your progress** across devices. History, personal bests, key statistics, XP, achievements and creatures are merged without double counting, and offline typing syncs later.
 - **Join the leaderboard**: each typist's best one-minute test today, this week and of all time, with your own rank. Your result screen shows where you placed.
@@ -241,7 +241,7 @@ js/engine.js        typing engine: rendering, caret, pace caret, timing, replays
 js/charts.js        SVG line chart and practice calendar
 js/creatures.js     the nine typing creatures and speed bands
 js/sound.js         Web Audio keystroke sounds
-js/cloud.js         Google sign-in (PKCE), sync and leaderboard client
+js/cloud.js         sign-in (PKCE), sync and leaderboard client
 js/app.js           pages, settings, command palette, challenges
 data/words.js       word list
 data/quotes.js      public-domain quotes
@@ -298,7 +298,7 @@ DATABASE_URL=postgres://… npm run test:db   # database security tests
 | Suite | Covers |
 | --- | --- |
 | **Unit** (`tests/unit/`, 44 tests) | WPM, CPM, accuracy and consistency maths · key-speed moving average · letter unlocking · seeded word generation · challenge-link reproducibility across sessions · schema migrations from older versions · recovery from damaged data · import validation · export/import round trips · backup and restore · WCAG contrast for all six themes · sync merging (idempotent, no double counting) · PKCE sign-in codes against the RFC 7636 test vector |
-| **Browser** (`tests/e2e/`, 31 tests) | A full one-minute test to a creature result · a friend's challenge link getting identical words · word, code and stop-on-error modes · Learn unlocking a letter · damaged-data recovery and import/export in a real browser · axe accessibility scans of every page · keyboard-only palette and settings · phone layouts · keystroke handling speed (mean under 1 ms) · Google sign-in, sync, score submission and the account dialog against a simulated Supabase |
+| **Browser** (`tests/e2e/`, 31 tests) | A full one-minute test to a creature result · a friend's challenge link getting identical words · word, code and stop-on-error modes · Learn unlocking a letter · damaged-data recovery and import/export in a real browser · axe accessibility scans of every page · keyboard-only palette and settings · phone layouts · keystroke handling speed (mean under 1 ms) · GitHub sign-in, sync, score submission and the account dialog against a simulated Supabase |
 | **Database** (`tests/sql/`, real Postgres 16) | Users can't read or write each other's progress, insert scores directly, flood or fake implausible scores, or rename other users · private users stay off the leaderboard · deleting an account removes everything |
 
 All three suites run in GitHub Actions on every push and pull request, and the site deploys only when the unit tests pass. Tagging a version publishes a [release](https://github.com/Midhun-Das-L/typimal/releases) with notes from the [changelog](CHANGELOG.md).
@@ -311,7 +311,7 @@ Saved progress carries a schema version. Older data is migrated automatically. D
 
 Without an account, everything lives in your browser's `localStorage`: tests, lessons, key statistics, XP and settings. Nothing is sent anywhere, and there are no analytics or tracking cookies.
 
-If you sign in with Google, your progress, a username and your Google profile picture are stored in Typimal's Supabase database so they can sync and appear on the leaderboard. You can hide yourself from the leaderboard or delete your account, which removes your synced progress and scores, from the account menu. **Settings → Your data** exports, imports or erases what's on your device.
+If you sign in, your progress, a username and your GitHub profile picture are stored in Typimal's Supabase database so they can sync and appear on the leaderboard. You can hide yourself from the leaderboard or delete your account, which removes your synced progress and scores, from the account menu. **Settings → Your data** exports, imports or erases what's on your device.
 
 ## 🗺️ Project status and roadmap
 
@@ -330,7 +330,7 @@ If you sign in with Google, your progress, a username and your Google profile pi
 | Automated unit and browser tests, CI, versioned releases | v2.3 |
 | Schema versioning, migrations, import validation, recovery, backups | v2.3 |
 | WCAG AA contrast, high-contrast and reduce-motion settings, keyboard and screen-reader support | v2.3 |
-| Google sign-in, cross-device sync and the public leaderboard | v2.4 |
+| GitHub sign-in, cross-device sync and the public leaderboard | v2.4 |
 
 ### 🚧 In progress
 

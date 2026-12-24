@@ -375,7 +375,7 @@
       <div class="page-head lb-head">
         <div>
           <h1 id="lbTitle">Leaderboard</h1>
-          <p class="lede">Each typist's best one-minute test. Sign in with Google and take the test to join.</p>
+          <p class="lede">Each typist's best one-minute test. Sign in and take the test to join.</p>
         </div>
         <div class="seg" id="lbPeriod" role="group" aria-label="Time period">
           <button class="chip" data-period="day">today</button>
@@ -519,7 +519,7 @@
         </div>
         <div class="panel wide">
           <h2>Open source</h2>
-          <p>Plain HTML, CSS and JavaScript, no build step, no tracking. Without an account, everything stays in your browser; sign in with Google to sync across devices and join the leaderboard, and delete your account at any time. Word lists, quotes, code snippets and keyboard layouts each live in their own file, so they're easy to extend. Contributions are welcome on <a href="https://github.com/Midhun-Das-L/typimal">GitHub</a>.</p>
+          <p>Plain HTML, CSS and JavaScript, no build step, no tracking. Without an account, everything stays in your browser; sign in with GitHub to sync across devices and join the leaderboard, and delete your account at any time. Word lists, quotes, code snippets and keyboard layouts each live in their own file, so they're easy to extend. Contributions are welcome on <a href="https://github.com/Midhun-Das-L/typimal">GitHub</a>.</p>
         </div>
       </div>
     </section>
@@ -595,6 +595,16 @@
       <span class="spacer"></span>
       <button class="btn" id="signOut">Sign out</button>
     </div>
+  </dialog>
+
+  <dialog class="dialog signin-dialog" id="signinDialog" aria-labelledby="signinTitle">
+    <div class="acc-head">
+      <div><h2 id="signinTitle">Sign in to Typimal</h2><p class="muted">Save your progress across devices and join the leaderboard.</p></div>
+      <button class="icon-btn sm" id="signinClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="signin-choices" id="signinChoices"></div>
   </dialog>
 
   <input type="file" id="importFile" accept="application/json,.json" hidden>

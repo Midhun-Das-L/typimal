@@ -58,7 +58,7 @@ test('the leaderboard shows public scores and invites guests to sign in', async 
   await expect(page.locator('#accountBtn')).toHaveText(/Sign in/);
 });
 
-test('Google sign-in completes, then progress from the cloud merges with this device', async ({ page }) => {
+test('GitHub sign-in completes, then progress from the cloud merges with this device', async ({ page }) => {
   const seen = await mockSupabase(page);
   await seed(page, {
     'tf-schema': '3', 'tf-settings': { introSeen: true },
@@ -67,13 +67,13 @@ test('Google sign-in completes, then progress from the cloud merges with this de
   await page.goto('/#progress');
   await page.click('#accountBtn');
 
-  // back from "Google": the app swaps the one-time code for a session
+  // back from GitHub: the app swaps the one-time code for a session
   await expect(page.locator('#accountBtn')).toHaveClass(/signed-in/);
   await expect(page.locator('#accLabel')).toHaveText('ada');
   expect(page.url()).toMatch(/#progress$/);
   expect(page.url()).not.toContain('code=');
   const authorize = seen.find(r => r.path === '/auth/v1/authorize');
-  expect(authorize.search).toContain('provider=google');
+  expect(authorize.search).toContain('provider=github');
   expect(authorize.search).toContain('code_challenge_method=s256');
   const token = seen.find(r => r.path === '/auth/v1/token');
   expect(token.body.auth_code).toBe('test-code');
@@ -112,7 +112,7 @@ test('guests are offered sign-in on their result instead of a silent failure', a
   await page.goto('/#sprint');
   await typeWords(page, 'sprint', 20, { delay: 5 });
   await page.clock.runFor(61_000);
-  await expect(page.locator('#srRank')).toContainText('Sign in with Google');
+  await expect(page.locator('#srRank')).toContainText('Sign in with GitHub');
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('tf-pending-score')).wpm)).toBeGreaterThan(0);
 });
 

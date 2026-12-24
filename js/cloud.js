@@ -1,9 +1,9 @@
 /*
- * Cloud: Google sign-in, progress sync and the leaderboard, on Supabase.
+ * Cloud: sign-in (GitHub or Google), progress sync and the leaderboard, on Supabase.
  *
  * A small client written against Supabase's Auth and REST APIs, so the site
  * still has no runtime dependencies. Sign-in uses the OAuth PKCE flow:
- *   1. signIn() stores a random verifier and sends the browser to Google via Supabase
+ *   1. signIn() stores a random verifier and sends the browser to the provider via Supabase
  *   2. Supabase redirects back with ?code=…
  *   3. handleRedirect() swaps the code and verifier for a session
  * Sessions refresh themselves before they expire.
@@ -18,8 +18,11 @@
   const KEY = String(cfg.supabaseKey || '');
   const SESSION_KEY = 'tf-auth', PKCE_KEY = 'tf-pkce', RETURN_KEY = 'tf-auth-return', SYNC_KEY = 'tf-sync';
 
+  const PROVIDERS = { github: 'GitHub', google: 'Google' };
   const C = TF.cloud = {
     enabled: !!(BASE && KEY),
+    providers: (Array.isArray(cfg.authProviders) && cfg.authProviders.length ? cfg.authProviders : ['github']).filter(p => PROVIDERS[p]),
+    providerName: p => PROVIDERS[p] || p,
     user: null,       // { id, email, name, avatar }
     profile: null,    // { username, display_name, avatar_url, is_public }
     status: 'idle'    // idle | syncing | synced | offline | error
@@ -40,7 +43,7 @@
       access_token: t.access_token,
       refresh_token: t.refresh_token,
       expires_at: t.expires_at || Math.floor(Date.now() / 1000) + (t.expires_in || 3600),
-      user: u ? { id: u.id, email: u.email || '', name: meta.full_name || meta.name || '', avatar: meta.avatar_url || meta.picture || '' } : previousUser || null
+      user: u ? { id: u.id, email: u.email || '', name: meta.full_name || meta.name || meta.user_name || '', avatar: meta.avatar_url || meta.picture || '' } : previousUser || null
     };
   }
 
@@ -97,18 +100,18 @@
   const rpc = (fn, args = {}) => rest(`/rpc/${fn}`, { method: 'POST', body: args });
 
   /* ---------- sign in / out ---------- */
-  C.signIn = async () => {
-    if (!C.enabled) return;
+  C.signIn = async (provider = C.providers[0]) => {
+    if (!C.enabled || !PROVIDERS[provider]) return;
     const verifier = C.randomVerifier();
     TF.store.set(PKCE_KEY, verifier);
     TF.store.set(RETURN_KEY, location.hash && !location.hash.startsWith('#sprint=') && !location.hash.startsWith('#challenge=') ? location.hash : '#sprint');
     // always return to the clean site address, which is what the Supabase allow list holds
     const redirect = location.origin + location.pathname.replace(/index\.html$/, '');
     const challenge = await C.challengeFor(verifier);
-    location.assign(`${BASE}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirect)}&code_challenge=${challenge}&code_challenge_method=s256`);
+    location.assign(`${BASE}/auth/v1/authorize?provider=${provider}&redirect_to=${encodeURIComponent(redirect)}&code_challenge=${challenge}&code_challenge_method=s256`);
   };
 
-  /** Finish a sign-in after Google sends the browser back. Returns true if a sign-in was completed. */
+  /** Finish a sign-in after the provider sends the browser back. Returns true if a sign-in was completed. */
   C.handleRedirect = async () => {
     const q = new URLSearchParams(location.search);
     const h = new URLSearchParams(location.hash.replace(/^#/, ''));

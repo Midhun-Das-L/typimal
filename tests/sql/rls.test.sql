@@ -6,17 +6,19 @@ set client_min_messages = warning;
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000a', 'ada@example.com',  '{"name":"Ada Lovelace","avatar_url":"https://example.com/a.png"}'),
   ('00000000-0000-0000-0000-00000000000b', 'ada2@example.com', '{"name":"Ada Lovelace"}'),
-  ('00000000-0000-0000-0000-00000000000c', 'carol@example.com', '{}');
+  ('00000000-0000-0000-0000-00000000000c', 'carol@example.com', '{}'),
+  ('00000000-0000-0000-0000-00000000000d', 'oct@example.com', '{"user_name":"OctoCat","full_name":"The Octocat"}');
 
 do $$ begin
   -- profiles were created by the trigger, with unique usernames
-  assert (select count(*) from public.profiles) = 3, 'trigger should create profiles';
+  assert (select count(*) from public.profiles) = 4, 'trigger should create profiles';
+  assert (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000d') = 'octocat', 'GitHub login becomes the username';
   assert (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000a') = 'adalovelace', 'username from name';
   assert (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000b') = 'adalovelace_1', 'duplicate names get a suffix';
   assert (select username from public.profiles where id = '00000000-0000-0000-0000-00000000000c') = 'carol', 'username from email';
 end $$;
 
-update public.profiles set is_public = false where id = '00000000-0000-0000-0000-00000000000c';
+update public.profiles set is_public = false where id in ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-00000000000d');
 
 -- ===== as user A =====
 set role authenticated;

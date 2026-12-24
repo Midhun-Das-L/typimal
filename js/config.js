@@ -10,6 +10,9 @@
  * (service_role) key here.
  */
 window.TYPIMAL_CONFIG = Object.assign({
+  // sign-in providers switched on in Supabase (Authentication → Providers), first is the default.
+  // 'github' needs only a GitHub OAuth app; add 'google' here after setting up Google.
+  authProviders: ['github'],
   supabaseUrl: 'https://inazqkgxpzixytivgthr.supabase.co',
   supabaseKey: 'sb_publishable_kSaPK7-yq0yx75PehuV7Vg_8rO8DWg5'
 }, window.TYPIMAL_CONFIG || {});
